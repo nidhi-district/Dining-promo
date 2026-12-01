@@ -30,7 +30,7 @@
   .logo { height: 48px; border-radius: 5px; border: 1.5px solid transparent; background: #fff; cursor: pointer;
           display: flex; align-items: center; justify-content: center; padding: 4px; position: relative; }
   .logo.dark { background: #131316; }
-  .logo .tag { position: absolute; top: 2px; right: 3px; font-size: 8px; font-weight: 600; color: #a5a5ac; letter-spacing: .3px; }
+  .logo .tag { position: absolute; top: 2px; right: 3px; font-size: 8px; font-weight: 600; color: #8a8a92; letter-spacing: .3px; }
   .header { display: flex; align-items: center; gap: 10px; }
   .header svg { flex: 0 0 32px; border-radius: 8px; }
   .header b { font-size: 13px; display: block; }
@@ -49,7 +49,7 @@
   .preview { display: flex; gap: 16px; justify-content: center; padding: 14px; border-radius: 8px;
              background: repeating-conic-gradient(var(--bg2) 0 25%, var(--bg) 0 50%) 0 0/16px 16px;
              border: 1px solid var(--border); }
-  .card { width: 120px; min-height: 136px; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 12px;
+  .card { width: 120px; height: 136px; overflow: hidden; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 12px;
           font-family: 'Be Vietnam Pro', Inter, system-ui, sans-serif; }
   .card.light { background: #fff; box-shadow: inset 0 0 0 1px rgba(0,0,0,.24); }
   .card.dark { background: #131316; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
@@ -87,21 +87,9 @@
   <div class="selbadge" id="selbadge"></div>
 
   <div class="section">
-    <h3>Logo <small id="libsrc">Loading…</small></h3>
-    <div class="row">
-      <input type="text" id="search" placeholder="Search logos (HDFC, Kotak, Amex…)">
-    </div>
+    <h3>Logo</h3>
+    <input type="text" id="search" placeholder="Search logos (HDFC, Kotak, Amex…)">
     <div class="logos" id="logos"><div class="empty">Loading logos…</div></div>
-    <div class="row" style="justify-content:space-between; display:flex">
-      <span style="flex:0">
-        <button class="linkbtn" id="useSel" title="Select a frame/section with logo images on canvas, then click">Use selection as logo library</button>
-      </span>
-      <span style="flex:0; white-space:nowrap">
-        <button class="linkbtn" id="refresh">Refresh</button> ·
-        <button class="linkbtn" id="resetLib">Default</button>
-      </span>
-    </div>
-    <label class="check"><input type="checkbox" id="darkThumbs"> Show logos on dark background</label>
   </div>
 
   <div class="section">
@@ -110,7 +98,6 @@
     </label>
     <textarea id="label" rows="2" placeholder="Type your own label (Enter for a new line)">GOOGLE
 PAY</textarea>
-    <label class="check"><input type="checkbox" id="upper" checked> Uppercase label</label>
   </div>
 
   <div class="section">
@@ -124,30 +111,22 @@ PAY</textarea>
   </div>
 
   <div class="section">
-    <div class="row">
-      <label class="f">Mode
-        <div class="seg" id="theme">
-          <button data-v="light">Light</button><button data-v="dark">Dark</button><button data-v="both" class="on">Both</button>
-        </div>
-      </label>
-      <label class="f" style="flex:0 0 96px">Logo height
-        <select id="logoH">
-          <option value="16">16 px</option><option value="20">20 px</option>
-          <option value="24" selected>24 px</option><option value="28">28 px</option><option value="32">32 px</option>
-        </select>
-      </label>
-    </div>
+    <label class="f">Mode
+      <div class="seg" id="theme">
+        <button data-v="light">Light</button><button data-v="dark">Dark</button><button data-v="both" class="on">Both</button>
+      </div>
+    </label>
   </div>
 
   <div class="section">
-    <h3>Preview <small>approximate — fonts render exactly in Figma</small></h3>
+    <h3>Preview</h3>
     <div class="preview" id="preview"></div>
   </div>
 </div>
 
 <div class="footer">
   <div class="row">
-    <button class="secondary" id="update" disabled>Update selected</button>
+    <button class="secondary" id="update" hidden>Update selected</button>
     <button class="primary" id="create">Create</button>
   </div>
   <div id="status"></div>
@@ -186,6 +165,7 @@ const state = {
   logos: [],          // {key, name, aspect, url}
   logoKey: null,
   theme: 'both',
+  logoHeight: 24,
   selCount: 0,
 };
 
@@ -201,12 +181,43 @@ function fillSelect(sel, items) {
     sel.appendChild(o);
   });
 }
-fillSelect($('labelPreset'), LABEL_PRESETS.map((p) => p.replace('\n', ' ')));
+function darkTwin(l) { return state.logos.find((x) => x.variantOf === l.key) || null; }
+// the artwork a card of this theme will get (light cards: light version, dark cards: dark version)
+function logoForTheme(key, theme) {
+  const l = state.logos.find((x) => x.key === key);
+  if (!l) return null;
+  if (theme === 'dark') return darkTwin(l) || l;
+  return l.variantOf ? state.logos.find((x) => x.key === l.variantOf) || l : l;
+}
+function currentLogo() { return state.logos.find((l) => l.key === state.logoKey) || null; }
+
+// Top-label dropdown: every label, with the selected bank's own labels listed first.
+// Option values are the label text itself.
+function buildLabelSelect() {
+  const sel = $('labelPreset');
+  sel.innerHTML = '';
+  const add = (parent, value, text) => {
+    const o = document.createElement('option'); o.value = value; o.textContent = text; parent.appendChild(o);
+  };
+  add(sel, 'custom', 'Custom (type below)');
+  const logo = currentLogo();
+  const mine = logo ? logo.labels : [];
+  if (mine.length) {
+    const g = document.createElement('optgroup'); g.label = 'Used with ' + logo.name;
+    mine.forEach((l) => add(g, l, l.replace('\n', ' ')));
+    sel.appendChild(g);
+  }
+  const all = [...new Set([...LABEL_PRESETS, ...state.logos.flatMap((l) => l.labels)])].filter((l) => !mine.includes(l));
+  const g2 = document.createElement('optgroup'); g2.label = mine.length ? 'All labels' : 'Labels';
+  all.forEach((l) => add(g2, l, l.replace('\n', ' ')));
+  sel.appendChild(g2);
+  syncPresets();
+}
 fillSelect($('offerPreset'), OFFER_PRESETS.map(([h, s]) => h + ' · ' + s));
 
 $('labelPreset').addEventListener('change', (e) => {
   if (e.target.value === 'custom') { $('label').focus(); return; }
-  $('label').value = LABEL_PRESETS[+e.target.value];
+  $('label').value = e.target.value;
   render();
 });
 $('offerPreset').addEventListener('change', (e) => {
@@ -218,8 +229,9 @@ $('offerPreset').addEventListener('change', (e) => {
 
 // keep each dropdown in sync with what's in its fields ("Custom" when edited by hand)
 function syncPresets() {
-  const li = LABEL_PRESETS.indexOf($('label').value.replace(/\s+$/, ''));
-  $('labelPreset').value = li >= 0 ? String(li) : 'custom';
+  const cur = $('label').value.replace(/\s+$/, '');
+  const has = [...$('labelPreset').options].some((o) => o.value === cur);
+  $('labelPreset').value = has ? cur : 'custom';
   const h = $('headline').value.trim(), s = $('subline').value.trim();
   const oi = OFFER_PRESETS.findIndex(([ph, ps]) => ph === h && ps === s);
   $('offerPreset').value = oi >= 0 ? String(oi) : 'custom';
@@ -230,7 +242,7 @@ function renderLogos() {
   const q = $('search').value.trim().toLowerCase();
   const box = $('logos');
   box.innerHTML = '';
-  const dark = $('darkThumbs').checked;
+  const dark = false;
 
   const none = document.createElement('div');
   none.className = 'logo none' + (state.logoKey === null ? ' on' : '') + (dark ? ' dark' : '');
@@ -238,28 +250,35 @@ function renderLogos() {
   none.onclick = () => { state.logoKey = null; renderLogos(); render(); };
   box.appendChild(none);
 
-  const list = state.logos.filter((l) => !q || l.name.toLowerCase().includes(q));
+  const list = state.logos.filter((l) => !l.variantOf && (!q || l.name.toLowerCase().includes(q)));
   for (const l of list) {
     const d = document.createElement('div');
     d.className = 'logo' + (l.key === state.logoKey ? ' on' : '') + (dark || l.dark ? ' dark' : '');
-    if (l.dark) { const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = 'DM'; d.appendChild(tag); }
-    d.title = l.name + (l.dark ? ' (for dark mode cards)' : '');
+    const hasTwin = !!darkTwin(l);
+    if (l.dark || hasTwin) { const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = hasTwin ? 'LM/DM' : 'DM'; d.appendChild(tag); }
+    d.title = l.name + (hasTwin ? ' (separate light & dark versions, picked automatically)' : l.dark ? ' (for dark mode cards)' : '');
     const img = document.createElement('img');
     img.src = l.url; img.alt = l.name;
     d.appendChild(img);
-    d.onclick = () => { state.logoKey = l.key; renderLogos(); render(); };
+    d.onclick = () => { state.logoKey = l.key; applyLogoLabel(l); renderLogos(); render(); };
     box.appendChild(d);
   }
   if (!state.logos.length) {
     const e = document.createElement('div');
     e.className = 'empty';
-    e.textContent = 'No logo library found. Select the frame/section holding your logos and click "Use selection as logo library".';
+    e.textContent = 'No logos found in this file.';
     box.appendChild(e);
   } else if (!list.length) {
     const e = document.createElement('div');
     e.className = 'empty'; e.textContent = 'No match';
     box.appendChild(e);
   }
+}
+
+// picking a bank fills in the label that bank's cards use on the rail (still editable)
+function applyLogoLabel(l) {
+  if (l && l.labels.length) $('label').value = l.labels[0];
+  buildLabelSelect();
 }
 
 // ---------- form / preview ----------
@@ -269,8 +288,8 @@ function data() {
     headline: $('headline').value.trim(),
     subline: $('subline').value.trim(),
     logoKey: state.logoKey,
-    logoHeight: parseInt($('logoH').value, 10),
-    uppercase: $('upper').checked,
+    logoHeight: state.logoHeight,
+    uppercase: true,
   };
 }
 
@@ -281,7 +300,7 @@ function cardEl(theme, d) {
   lbl.className = 'lbl' + (d.uppercase ? ' up' : '');
   lbl.textContent = d.label;
   c.appendChild(lbl);
-  const logo = state.logos.find((l) => l.key === d.logoKey);
+  const logo = logoForTheme(d.logoKey, theme);
   if (logo) {
     const lg = document.createElement('div'); lg.className = 'lg';
     const img = document.createElement('img');
@@ -306,6 +325,11 @@ function render() {
   p.innerHTML = '';
   if (state.theme !== 'dark') p.appendChild(cardEl('light', d));
   if (state.theme !== 'light') p.appendChild(cardEl('dark', d));
+  // same exception as the plugin: if the label runs past 2 lines, use 8px right padding
+  p.querySelectorAll('.card').forEach((c) => {
+    const lbl = c.querySelector('.lbl');
+    if (lbl && lbl.offsetHeight > 32) c.style.paddingRight = '8px';
+  });
   $('create').textContent = state.theme === 'both' ? 'Create light + dark' : 'Create ' + state.theme + ' card';
 }
 
@@ -318,9 +342,7 @@ function setStatus(text, err) {
 }
 
 ['label', 'headline', 'subline'].forEach((id) => $(id).addEventListener('input', render));
-['upper', 'logoH'].forEach((id) => $(id).addEventListener('change', render));
 $('search').addEventListener('input', renderLogos);
-$('darkThumbs').addEventListener('change', renderLogos);
 $('theme').addEventListener('click', (e) => {
   const v = e.target.dataset && e.target.dataset.v;
   if (!v) return;
@@ -335,9 +357,6 @@ $('create').onclick = () => {
   post({ type: 'create', data: d, theme: state.theme });
 };
 $('update').onclick = () => post({ type: 'update', data: data() });
-$('refresh').onclick = () => post({ type: 'refresh-logos' });
-$('useSel').onclick = () => post({ type: 'use-selection-as-library' });
-$('resetLib').onclick = () => post({ type: 'reset-library' });
 
 // Cmd/Ctrl+Enter = create
 document.addEventListener('keydown', (e) => {
@@ -349,37 +368,43 @@ window.onmessage = (ev) => {
   const msg = ev.data.pluginMessage;
   if (!msg) return;
   if (msg.type === 'logos-loading') {
-    $('libsrc').textContent = 'Loading…';
   } else if (msg.type === 'logos') {
     state.logos.forEach((l) => URL.revokeObjectURL(l.url));
     state.logos = msg.logos.map((l) => ({
-      key: l.key, name: l.name, aspect: l.aspect, dark: l.dark,
+      key: l.key, name: l.name, aspect: l.aspect, dark: l.dark, labels: l.labels || [], variantOf: l.variantOf || null,
       url: URL.createObjectURL(new Blob([l.thumb], { type: 'image/png' })),
     }));
     if (state.logoKey && !state.logos.some((l) => l.key === state.logoKey)) state.logoKey = null;
-    if (state.logoKey === null && state.logos.length) state.logoKey = state.logos[0].key;
-    $('libsrc').textContent = msg.source ? `${state.logos.length} from “${msg.source}”` : 'no library';
-    renderLogos(); render();
+    if (state.logoKey === null && state.logos.length && !state.selCount) {
+      const def = state.logos.find((l) => l.name === 'HDFC Bank') || state.logos[0];
+      state.logoKey = def.key;
+      applyLogoLabel(def);
+    }
+    buildLabelSelect(); renderLogos(); render();
   } else if (msg.type === 'selection') {
     state.selCount = msg.count;
-    $('update').disabled = msg.count === 0;
+    $('update').hidden = msg.count === 0;
     const b = $('selbadge');
     if (msg.count && msg.data) {
       b.style.display = 'block';
-      b.textContent = `Editing ${msg.count} selected promo card${msg.count > 1 ? 's' : ''} — change fields, then “Update selected”.`;
+      b.textContent = `Editing ${msg.count} selected card${msg.count > 1 ? 's' : ''}`;
       const d = msg.data;
       $('label').value = d.label; $('headline').value = d.headline; $('subline').value = d.subline;
-      $('upper').checked = d.uppercase; $('logoH').value = String(d.logoHeight);
-      state.logoKey = d.logoKey;
+      state.logoHeight = d.logoHeight || 24;
+      const picked = state.logos.find((l) => l.key === d.logoKey);
+      state.logoKey = picked && picked.variantOf ? picked.variantOf : d.logoKey;
+      buildLabelSelect();
       renderLogos(); render();
     } else {
       b.style.display = 'none';
+      state.logoHeight = 24;
     }
   } else if (msg.type === 'status') {
     setStatus(msg.text, msg.error);
   }
 };
 
+buildLabelSelect();
 render();
 post({ type: 'init' });
 </script>

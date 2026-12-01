@@ -6,11 +6,13 @@ type RGB3 = { r: number; g: number; b: number };
 type Theme = 'light' | 'dark';
 
 const CARD_W = 120;
-const CARD_MIN_H = 136;
+const CARD_H = 136; // fixed card height
 const PAD = 12;
 const GAP = 12;
 const INNER_W = CARD_W - PAD * 2; // 96
 const RADIUS = 16;
+const TIGHT_PAD_RIGHT = 8; // used when the label would otherwise wrap past 2 lines
+const LABEL_MAX_H = 32; // 2 lines × 16px
 const PAIR_GAP = 40; // gap between light & dark cards when generating both
 
 const LABEL_GREY: RGB3 = { r: 0.4651, g: 0.4651, b: 0.4949 };
@@ -102,7 +104,15 @@ type UIMsg =
   | CreateMsg
   | UpdateMsg;
 
-interface LogoEntry { key: string; name: string; aspect: number; dark: boolean; thumb: Uint8Array }
+interface LogoEntry {
+  key: string;
+  name: string;
+  aspect: number;
+  dark: boolean;
+  labels: string[];
+  thumb: Uint8Array;
+  variantOf: string | null; // set on a dark artwork that is the twin of another (light) logo
+}
 
 // ---------- Fonts ----------
 let FONT_MEDIUM: FontName = { family: 'Be Vietnam Pro', style: 'Medium' };
@@ -124,7 +134,7 @@ async function ensureFonts() {
 }
 
 // ---------- Logo library ----------
-const logoNodes = new Map<string, SceneNode & GeometryMixin>(); // key -> source node
+const logoNodes = new Map<string, SceneNode>(); // key -> source node (an image layer or a group of logo parts)
 
 function cleanName(raw: string): string {
   let n = raw
@@ -175,35 +185,227 @@ async function findLibraryContainers(): Promise<BaseNode[]> {
   return onPage ? [onPage] : [];
 }
 
+// Some logos are built from several layers (e.g. Salary SE = icon crop + wordmark crop in a group,
+// HSBC = image hexagon + vector "HSBC" text, Visa Privilege on dark = logo inside a white box frame).
+// The outermost group / logo-only frame inside a card is treated as one logo.
+const GROUP_LOGO_NAMES: Record<string, string> = {
+  '0c683ae21fb7e197cae1130c5105a65c0f558ba9': 'Salary SE',
+  '54de498b02239b0700fbb01f12db9584e8a5180d': 'Kotak 811',
+  'e8e08f303adaa32a5cd8fa108a8e762382d30caf': 'HSBC',
+  '57b45b53c7dc5802a8722967dcc332c23edf1a4e': 'IndusInd Bank',
+};
+
+const isWrapper = (n: SceneNode) => n.type === 'GROUP' || n.type === 'FRAME';
+
+function logoUnit(n: SceneNode, container: BaseNode): SceneNode {
+  let u: SceneNode = n;
+  for (;;) {
+    const p = u.parent;
+    // stop at the card (a direct child of the container) or the container itself
+    if (!p || p === container || p.type === 'PAGE' || p.parent === container) break;
+    const ps = p as SceneNode;
+    if (!isWrapper(ps)) break;
+    if ((ps as ChildrenMixin).findOne((x) => x.type === 'TEXT')) break; // a wrapper with text is layout, not a logo
+    // a frame only counts as part of the logo when it draws a box behind it (e.g. Visa Privilege white box);
+    // plain layout frames are skipped
+    if (ps.type === 'FRAME' && !boxFill(ps)) break;
+    u = ps;
+  }
+  return u;
+}
+
+function unitHashes(u: SceneNode): string[] {
+  const nodes: SceneNode[] = isWrapper(u) ? (u as ChildrenMixin).findAll(() => true) : [u];
+  const hashes: string[] = [];
+  for (const n of nodes) {
+    const p = imagePaintOf(n);
+    if (p && p.imageHash) hashes.push(p.imageHash);
+  }
+  return hashes;
+}
+
+function hasWhiteVector(u: SceneNode): boolean {
+  if (!isWrapper(u)) return false;
+  return (u as ChildrenMixin).findAll((n) => n.type !== 'RECTANGLE' && 'fills' in n).some((n) => {
+    const f = (n as GeometryMixin).fills;
+    if (f === figma.mixed) return false;
+    return (f as readonly Paint[]).some((p) => p.type === 'SOLID' && p.visible !== false && p.color.r > 0.9 && p.color.g > 0.9 && p.color.b > 0.9);
+  });
+}
+
+function boxFill(u: SceneNode): string {
+  if (u.type !== 'FRAME') return '';
+  const f = u.fills;
+  if (f === figma.mixed) return '';
+  const solidFill = (f as readonly Paint[]).find((p) => p.type === 'SOLID' && p.visible !== false) as SolidPaint | undefined;
+  return solidFill ? Math.round(solidFill.color.r * 9) + '' + Math.round(solidFill.color.g * 9) + Math.round(solidFill.color.b * 9) : '';
+}
+
+function unitSignature(u: SceneNode, hashes: string[]): string {
+  if (!isWrapper(u)) return hashes.join('+');
+  return hashes.join('+') + '|' + u.type[0] + (u as ChildrenMixin).children.length + (hasWhiteVector(u) ? 'w' : '') + boxFill(u);
+}
+
+function unitName(u: SceneNode, hashes: string[]): string {
+  const groupName = isWrapper(u) ? hashes.map((h) => GROUP_LOGO_NAMES[h]).find(Boolean) : undefined;
+  const known = KNOWN_LOGOS[hashes[0]];
+  const name = groupName || (known ? known.name : cleanName(u.name));
+  return u.type === 'FRAME' && boxFill(u) ? name + ' (boxed)' : name;
+}
+
+// the rail card (direct child of the container) that holds a node
+function cardOf(n: BaseNode, container: BaseNode): FrameNode | null {
+  let c: BaseNode | null = n;
+  while (c && c.parent && c.parent !== container) c = c.parent;
+  return c && c.parent === container && c.type === 'FRAME' ? c : null;
+}
+
+function cardIsDark(card: FrameNode): boolean | null {
+  const f = card.fills;
+  if (f === figma.mixed) return null;
+  const bg = (f as readonly Paint[]).find((p) => p.type === 'SOLID') as SolidPaint | undefined;
+  if (!bg) return null;
+  return (bg.color.r + bg.color.g + bg.color.b) / 3 < 0.5;
+}
+
+function cardTexts(card: FrameNode): TextNode[] {
+  return card.findAll((n) => n.type === 'TEXT') as TextNode[];
+}
+
+function cleanLabel(t: TextNode): string {
+  return t.characters.split('\n').map((l) => l.trim()).filter(Boolean).join('\n');
+}
+
+// "Kotak Solitaire (navy)" -> "kotak solitaire"
+const baseName = (n: string) => n.replace(/\s*\(.*\)\s*$/, '').toLowerCase();
+
+// light/dark versions of the same logo: key -> { light, dark }
+const logoVariants = new Map<string, { light: string; dark: string }>();
+
 async function loadLogos(): Promise<{ logos: LogoEntry[]; source: string | null }> {
   logoNodes.clear();
+  logoVariants.clear();
   const containers = await findLibraryContainers();
-  const seen = new Set<string>();
-  const logos: LogoEntry[] = [];
+
+  type Found = { unit: SceneNode; hashes: string[] };
+  const bySig = new Map<string, Found>();
+  const labelCounts = new Map<string, Map<string, number>>();
+  // rail cards that carry a logo, for pairing light & dark versions
+  type RailCard = { sig: string; dark: boolean; text: string; x: number; y: number };
+  const railCards: RailCard[] = [];
+  const usedOn = new Map<string, { lm: number; dm: number }>();
+
   for (const container of containers) {
     if (!('findAll' in container)) continue;
     await pageOf(container);
-    const candidates = (container as ChildrenMixin).findAll((n) => n.visible && imagePaintOf(n) !== null);
-    for (const n of candidates) {
-      const paint = imagePaintOf(n);
-      if (!paint || !paint.imageHash || seen.has(paint.imageHash)) continue;
-      seen.add(paint.imageHash);
-      let thumb: Uint8Array;
-      try {
-        thumb = await n.exportAsync({ format: 'PNG', constraint: { type: 'HEIGHT', value: 64 } });
-      } catch (_e) {
-        continue;
+    const imgs = (container as ChildrenMixin).findAll((n) => n.visible && imagePaintOf(n) !== null);
+    const units = new Set<SceneNode>();
+    for (const n of imgs) units.add(logoUnit(n, container));
+    for (const u of units) {
+      const hashes = unitHashes(u);
+      if (!hashes.length) continue;
+      const sig = unitSignature(u, hashes);
+      if (!bySig.has(sig)) bySig.set(sig, { unit: u, hashes });
+
+      const card = cardOf(u, container);
+      if (!card || card === u) continue;
+      const texts = cardTexts(card);
+      if (!texts.length) continue;
+      const label = cleanLabel(texts[0]);
+      if (label) {
+        const m = labelCounts.get(sig) || new Map<string, number>();
+        m.set(label, (m.get(label) || 0) + 1);
+        labelCounts.set(sig, m);
       }
-      const known = KNOWN_LOGOS[paint.imageHash];
-      logoNodes.set(n.id, n as SceneNode & GeometryMixin);
-      logos.push({
-        key: n.id,
-        name: known ? known.name : cleanName(n.name),
-        dark: !!(known && known.dark),
-        aspect: n.width / n.height,
-        thumb,
+      const dark = cardIsDark(card);
+      if (dark === null) continue;
+      const use = usedOn.get(sig) || { lm: 0, dm: 0 };
+      if (dark) use.dm++; else use.lm++;
+      usedOn.set(sig, use);
+      railCards.push({
+        sig, dark,
+        text: texts.map((t) => t.characters.replace(/\s+/g, ' ').trim()).join('/'),
+        x: card.absoluteTransform[0][2], y: card.absoluteTransform[1][2],
       });
     }
+  }
+
+  // pair each light card with the dark card next to it showing the same text; different logos = variants
+  const pairLM = new Map<string, string>(); // light sig -> dark sig
+  for (const l of railCards) {
+    if (l.dark) continue;
+    const d = railCards
+      .filter((c) => c.dark && c.text === l.text && Math.abs(c.y - l.y) <= 40)
+      .sort((a, b) => Math.abs(a.y - l.y) + Math.abs(a.x - l.x) / 10 - (Math.abs(b.y - l.y) + Math.abs(b.x - l.x) / 10))[0];
+    if (d && d.sig !== l.sig && !pairLM.has(l.sig)) {
+      const ln = bySig.get(l.sig), dn = bySig.get(d.sig);
+      const sameBank = ln && dn && baseName(unitName(ln.unit, ln.hashes)) === baseName(unitName(dn.unit, dn.hashes));
+      if (sameBank) pairLM.set(l.sig, d.sig);
+    }
+  }
+  const darkSide = new Set(pairLM.values());
+
+  const keyOf = new Map<string, string>(); // sig -> key
+  const logos: LogoEntry[] = [];
+  for (const [sig, { unit, hashes }] of bySig) {
+    let thumb: Uint8Array;
+    try {
+      thumb = await unit.exportAsync({ format: 'PNG', constraint: { type: 'HEIGHT', value: 64 } });
+    } catch (_e) {
+      continue;
+    }
+    const known = KNOWN_LOGOS[hashes[0]];
+    // dark artwork = the dark half of a rail pair, white vector text, or known white logo
+    // ...or a boxed logo that the rail only ever uses on dark cards (e.g. Visa in a white box)
+    const use = usedOn.get(sig);
+    const onlyOnDark = !!use && use.dm > 0 && use.lm === 0 && unit.type === 'FRAME' && !!boxFill(unit);
+    const dark = darkSide.has(sig) || hasWhiteVector(unit) || (!isWrapper(unit) && !!(known && known.dark)) || onlyOnDark;
+
+    const counts = labelCounts.get(sig);
+    const labels = counts
+      ? [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length).map((e) => e[0])
+      : [];
+
+    logoNodes.set(unit.id, unit);
+    keyOf.set(sig, unit.id);
+    logos.push({ key: unit.id, name: unitName(unit, hashes), dark, labels, aspect: unit.width / unit.height, thumb, variantOf: null });
+  }
+
+  // variants learned from the rail
+  for (const [lSig, dSig] of pairLM) {
+    const lk = keyOf.get(lSig);
+    const dk = keyOf.get(dSig);
+    if (!lk || !dk) continue;
+    const v = { light: lk, dark: dk };
+    if (!logoVariants.has(lk)) logoVariants.set(lk, v);
+    if (!logoVariants.has(dk)) logoVariants.set(dk, v);
+  }
+  // fallback: same bank name, one light artwork and one dark artwork
+  const base = baseName;
+  for (const d of logos) {
+    if (!d.dark || logoVariants.has(d.key)) continue;
+    const l = logos.find((o) => !o.dark && base(o.name) === base(d.name) && !logoVariants.has(o.key));
+    if (!l) continue;
+    const v = { light: l.key, dark: d.key };
+    logoVariants.set(l.key, v);
+    logoVariants.set(d.key, v);
+  }
+  for (const l of logos) {
+    const v = logoVariants.get(l.key);
+    if (v && v.dark === l.key && v.light !== l.key) l.variantOf = v.light; // dark twin of another tile
+  }
+  // a bank's tile offers the labels used with either of its versions
+  for (const d of logos) {
+    if (!d.variantOf) continue;
+    const l = logos.find((o) => o.key === d.variantOf);
+    if (l) l.labels = [...new Set([...l.labels, ...d.labels])];
+  }
+
+  // logos that aren't on any card borrow labels from the same bank's other logo
+  for (const l of logos) {
+    if (l.labels.length) continue;
+    const twin = logos.find((o) => o !== l && o.labels.length && base(o.name) === base(l.name));
+    if (twin) l.labels = twin.labels.slice();
   }
   logos.sort((a, b) => a.name.localeCompare(b.name) || Number(a.dark) - Number(b.dark));
   return { logos, source: containers.length ? containers.map((c) => c.name).join(' + ') : null };
@@ -231,27 +433,30 @@ function makeText(chars: string, font: FontName, size: number, lh: number, color
   return t;
 }
 
-async function buildLogo(data: CardData): Promise<SceneNode | null> {
-  if (!data.logoKey) return null;
-  let src: BaseNode | null | undefined = logoNodes.get(data.logoKey);
-  if (!src) src = await figma.getNodeByIdAsync(data.logoKey);
-  if (!src || !('fills' in src)) return null;
-  const paint = imagePaintOf(src as SceneNode);
-  if (!paint) return null;
+// light cards get the light artwork and dark cards the dark artwork, when the file has both
+function logoKeyFor(key: string, theme: Theme): string {
+  const v = logoVariants.get(key);
+  return v ? v[theme] : key;
+}
 
-  const maxH = data.logoHeight;
-  const aspect = (src as SceneNode).width / (src as SceneNode).height;
-  let h = maxH;
-  let w = h * aspect;
-  if (w > INNER_W) {
-    w = INNER_W;
-    h = w / aspect;
-  }
-  const rect = figma.createRectangle();
-  rect.name = 'Logo · ' + cleanName(src.name);
-  rect.resize(Math.max(1, w), Math.max(1, h));
-  rect.fills = [JSON.parse(JSON.stringify(paint)) as ImagePaint];
-  return rect;
+async function buildLogo(data: CardData, theme: Theme): Promise<SceneNode | null> {
+  if (!data.logoKey) return null;
+  const key = logoKeyFor(data.logoKey, theme);
+  let src: BaseNode | null | undefined = logoNodes.get(key);
+  if (!src) src = await figma.getNodeByIdAsync(key);
+  if (!src || src.type === 'DOCUMENT' || src.type === 'PAGE') return null;
+  const node = src as SceneNode;
+
+  // copy the logo exactly as it is (keeps image crops and multi-part groups), then scale it to fit
+  const aspect = node.width / node.height;
+  let h = data.logoHeight;
+  if (h * aspect > INNER_W) h = INNER_W / aspect;
+  const copy = node.clone();
+  if ('rescale' in copy) copy.rescale(h / node.height);
+  copy.name = 'Logo · ' + unitName(node, unitHashes(node));
+  if ('locked' in copy) copy.locked = false;
+  copy.visible = true;
+  return copy;
 }
 
 function autoLayout(): FrameNode {
@@ -278,9 +483,12 @@ async function fillCard(card: FrameNode, data: CardData, theme: Theme) {
   card.appendChild(label);
   label.textAutoResize = 'HEIGHT';
   label.layoutSizingHorizontal = 'FILL';
+  // exception: long labels (e.g. "VISA PRIVILEGE") get 8px right padding instead of 12 to stay on 2 lines
+  card.paddingRight = PAD;
+  if (label.height > LABEL_MAX_H) card.paddingRight = TIGHT_PAD_RIGHT;
 
   // 2) logo
-  const logo = await buildLogo(data);
+  const logo = await buildLogo(data, theme);
   if (logo) card.appendChild(logo);
 
   // 3) offer block
@@ -299,12 +507,9 @@ async function fillCard(card: FrameNode, data: CardData, theme: Theme) {
   }
   if (!data.subline) sub.visible = false;
 
-  // keep the 136px rail height, grow only if the content needs more
-  card.layoutSizingVertical = 'HUG';
-  if (card.height < CARD_MIN_H) {
-    card.layoutSizingVertical = 'FIXED';
-    card.resize(CARD_W, CARD_MIN_H);
-  }
+  // cards are always exactly 120 x 136, like the rail
+  card.layoutSizingVertical = 'FIXED';
+  card.resize(CARD_W, CARD_H);
 
   card.name = `Promo ${theme === 'light' ? 'LM' : 'DM'} · ${(data.label || 'Card').replace(/\s+/g, ' ').trim()}`;
   card.setPluginData(PD_KEY, JSON.stringify({ data, theme }));
@@ -318,7 +523,7 @@ function newCardFrame(): FrameNode {
   card.counterAxisAlignItems = 'MIN';
   card.clipsContent = false;
   card.layoutSizingHorizontal = 'FIXED';
-  card.resize(CARD_W, CARD_MIN_H);
+  card.resize(CARD_W, CARD_H);
   return card;
 }
 
@@ -343,7 +548,7 @@ function placementOrigin(totalW: number): { x: number; y: number; parent: BaseNo
     return { x: minX, y: maxY + 24, parent };
   }
   const c = figma.viewport.center;
-  return { x: Math.round(c.x - totalW / 2), y: Math.round(c.y - CARD_MIN_H / 2), parent: figma.currentPage };
+  return { x: Math.round(c.x - totalW / 2), y: Math.round(c.y - CARD_H / 2), parent: figma.currentPage };
 }
 
 function readCard(node: SceneNode): { card: FrameNode; data: CardData; theme: Theme } | null {
