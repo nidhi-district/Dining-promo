@@ -46,6 +46,12 @@ The Drive library uses the supplied **Dining-promo** folder and its **Bank Rail*
 3. Start the service with `npm run library:serve`.
 4. Run `npm run configure:library -- https://your-team-logo-host.example` and `npm run build`. Distribute the rebuilt plugin. When prompted, each teammate clicks **Sign in with Google**. The picker refreshes when opened and every 30 seconds while it is open.
 
+#### Deploying on Render or Railway
+
+`render.yaml` and `railway.json` deploy the service from this repository with `npm start`, a `/health` check, and one instance, because sign-in sessions are held in memory. On these hosts the service listens on all interfaces and uses the assigned public address, so `DINING_LIBRARY_ORIGIN` is needed only for a custom domain. Set `DINING_GOOGLE_CLIENT_ID` and `DINING_GOOGLE_CLIENT_SECRET` in the host's dashboard. On Railway, generate a public domain under the service's networking settings.
+
+If a teammate sees **Google Drive isn’t set up for this build**, they are running a copy built without the service address. The published or distributed copy must be rebuilt with the HTTPS origin from step 4. After signing in, the picker shows the signed-in account or a Drive access error.
+
 Google exposes a broad Drive consent scope for listing and modifying files that were uploaded outside this app. The service restricts its Drive operations to the two logo folders and discards Google access tokens when sessions expire or the service restarts. Google accounts with viewer access can use logos and need write or trash permission for the corresponding action. For local development, configure `http://localhost:8787` and register `http://localhost:8787/auth/callback` on the OAuth client.
 
 ## Spec used

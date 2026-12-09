@@ -187,6 +187,7 @@ export function createDriveLibrary({ origin, clientId, clientSecret, folderId = 
     const route = request.method + ' ' + url.pathname;
     cleanup(sessions); cleanup(pending); cleanup(states);
     try {
+      if (route === 'GET /health') { reply(response, 200, { ok: true }); return; }
       if (route === 'POST /auth/start') {
         if (pending.size >= 256) throw new RequestError(429, 'Too many sign-ins in progress. Try again shortly.');
         const state = opaque(), ticket = opaque(), verifier = opaque(), nonce = opaque();
@@ -311,14 +312,23 @@ export function createDriveLibrary({ origin, clientId, clientSecret, folderId = 
   });
 }
 
+// Render and Railway assign the public address; an explicit DINING_LIBRARY_ORIGIN wins.
+function hostedOrigin(env) {
+  if (env.DINING_LIBRARY_ORIGIN) return env.DINING_LIBRARY_ORIGIN;
+  if (env.RENDER_EXTERNAL_URL) return new URL(env.RENDER_EXTERNAL_URL).origin;
+  if (env.RAILWAY_PUBLIC_DOMAIN) return 'https://' + env.RAILWAY_PUBLIC_DOMAIN;
+  return undefined;
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const hosted = Boolean(process.env.RENDER || process.env.RAILWAY_ENVIRONMENT);
   const server = createDriveLibrary({
-    origin: process.env.DINING_LIBRARY_ORIGIN,
+    origin: hostedOrigin(process.env),
     clientId: process.env.DINING_GOOGLE_CLIENT_ID,
     clientSecret: process.env.DINING_GOOGLE_CLIENT_SECRET,
     folderId: process.env.DINING_DRIVE_FOLDER_ID || rootFolder,
   });
-  server.listen(Number(process.env.PORT || 8787), process.env.DINING_LIBRARY_BIND || '127.0.0.1', () => {
-    console.log('Dining Promo Drive library listening on port ' + server.address().port);
+  server.listen(Number(process.env.PORT || 8787), process.env.DINING_LIBRARY_BIND || (hosted ? '0.0.0.0' : '127.0.0.1'), () => {
+    console.log('Dining Promo Drive library listening on port ' + server.address().port + ' for ' + hostedOrigin(process.env));
   });
 }

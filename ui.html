@@ -271,7 +271,7 @@ PAY</textarea>
       <input type="file" id="logoFiles" accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml" multiple hidden>
     </div>
     <div class="library-sharing">
-      <p id="libraryScope">Uploads are saved in this file.</p>
+      <p id="libraryScope" aria-live="polite">Checking team library setup…</p>
       <button class="btn secondary" id="teamLibrary" type="button" hidden>Sign in with Google</button>
     </div>
   </div>
@@ -863,9 +863,12 @@ window.onmessage = (ev) => {
     $('introGoogle').textContent = msg.signingIn ? 'Finish Google sign-in in your browser' : 'Sign in with Google to use team logos';
     $('teamLibrary').hidden = !msg.configured;
     $('teamLibrary').textContent = msg.connected ? 'Sign out' : msg.signingIn ? 'Cancel sign-in' : 'Sign in with Google';
-    $('libraryScope').textContent = !msg.configured ? 'Uploads are saved in this file.'
-      : msg.connected ? `Team library · ${msg.email || 'Zomato Google account'}`
-      : msg.signingIn ? 'Finish signing in with your Zomato account in the browser.' : 'Sign in with your Zomato account to use team logos.';
+    $('libraryScope').textContent = !msg.configured ? 'Google Drive isn’t set up for this build. Uploads stay in this Figma file.'
+      : msg.error ? msg.error
+      : msg.signingIn ? 'Finish signing in with your Zomato account in the browser.'
+      : !msg.connected ? 'Sign in with your Zomato account to use team logos.'
+      : !msg.ready ? 'Loading logos from Google Drive…'
+      : `Team library · ${msg.email || 'Zomato Google account'}`;
     renderLogos();
   } else if (msg.type === 'sign-in-poll-done') {
     state.googlePollPending = false;
