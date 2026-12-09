@@ -31,6 +31,6 @@ module.exports = tseslint.config(
     },
   },
   {
-    ignores: ['code.js', 'crystal-assets.ts', 'shared-config.ts', 'dist', 'eslint.config.js'],
+    ignores: ['code.js', 'crystal-assets.ts', 'bundled-logos.ts', 'dist', 'eslint.config.js'],
   },
 )

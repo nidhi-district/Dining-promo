@@ -25,34 +25,17 @@ In the Figma desktop app, go to **Plugins → Development → Import plugin from
 ### Editing existing cards
 Select one or more cards the plugin made. Their values load into the form. Change any field and click **Update selected**. Each card keeps its brand, layout, and light or dark appearance. Cards created before this update are treated as District Bank Rail cards.
 
-## Share logos through Zomato Google Drive
+## Team logos
 
-The Drive library uses the supplied **Dining-promo** folder and its **Bank Rail** and **Crystal** subfolders. Teammates sign in with their Zomato Google Workspace account in their browser. The service verifies the Google-hosted domain and uses each person's existing Drive permissions. Uploads go to the selected layout folder as transparent PNGs at up to 256 px per side. Deleting a logo moves it to Drive trash, including both versions when the picker shows an LM/DM pair.
+The team's bank logos are bundled into the plugin from the [Dining-promo Drive folder](https://drive.google.com/drive/folders/1trOXW2qliiGD-2O1qLyNQCi__oDUy_s_), so everyone who loads the plugin sees them with no sign-in. They replace a file's own logos in each layout they cover. Logos uploaded in the plugin stay in that Figma file.
 
-### One-time setup
+To update them after the Drive folder changes:
 
-1. In a Zomato-owned Google Cloud project, enable the Google Drive API and configure an **Internal** Google Auth audience. Create a **Web application** OAuth client. Add `https://your-team-logo-host.example/auth/callback` as its authorized redirect URI, substituting the actual service origin.
-2. Run the service with Node.js 22 or newer behind the same HTTPS origin. Keep the OAuth client secret in the host's secret manager.
+1. In Drive, right-click the folder and choose **Download**.
+2. Run `npm run bundle:logos -- ~/Downloads/<downloaded zip or folder>`, then `npm run build`. This needs macOS, which converts each image to a PNG of at most 256 px per side.
+3. Share the rebuilt plugin with the team, or publish a new version.
 
-| Environment variable | Purpose |
-| --- | --- |
-| `DINING_LIBRARY_ORIGIN` | Exact HTTPS origin of the service. |
-| `DINING_GOOGLE_CLIENT_ID` | Web client ID from the internal Google Auth app. |
-| `DINING_GOOGLE_CLIENT_SECRET` | Web client secret, supplied to the service only. |
-| `DINING_DRIVE_FOLDER_ID` | Optional override for a test folder containing the same two subfolders. Uses the Dining-promo folder by default. |
-| `DINING_LIBRARY_BIND` | Bind address. Defaults to `127.0.0.1`. Set `0.0.0.0` if required by your hosting platform behind HTTPS. |
-| `PORT` | Service port. Defaults to `8787`. |
-
-3. Start the service with `npm run library:serve`.
-4. Run `npm run configure:library -- https://your-team-logo-host.example` and `npm run build`. Distribute the rebuilt plugin. When prompted, each teammate clicks **Sign in with Google**. The picker refreshes when opened and every 30 seconds while it is open.
-
-#### Deploying on Render or Railway
-
-`render.yaml` and `railway.json` deploy the service from this repository with `npm start`, a `/health` check, and one instance, because sign-in sessions are held in memory. On these hosts the service listens on all interfaces and uses the assigned public address, so `DINING_LIBRARY_ORIGIN` is needed only for a custom domain. Set `DINING_GOOGLE_CLIENT_ID` and `DINING_GOOGLE_CLIENT_SECRET` in the host's dashboard. On Railway, generate a public domain under the service's networking settings.
-
-If a teammate sees **Google Drive isn’t set up for this build**, they are running a copy built without the service address. The published or distributed copy must be rebuilt with the HTTPS origin from step 4. After signing in, the picker shows the signed-in account or a Drive access error.
-
-Google exposes a broad Drive consent scope for listing and modifying files that were uploaded outside this app. The service restricts its Drive operations to the two logo folders and discards Google access tokens when sessions expire or the service restarts. Google accounts with viewer access can use logos and need write or trash permission for the corresponding action. For local development, configure `http://localhost:8787` and register `http://localhost:8787/auth/callback` on the OAuth client.
+Files go in the **Bank Rail** and **Crystal** subfolders. A file whose name ends in `Dark`, `DM` or `White`, such as `HDFC Bank - Dark.png`, is the dark-card version of the logo with the same name.
 
 ## Spec used
 - Bank Rail is 120 × 136 for District and 120 × 134 for Zomato.

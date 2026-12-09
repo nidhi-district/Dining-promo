@@ -44,7 +44,7 @@ const CRYSTAL_ASSETS = {
     '4081:8302': { width: 38, height: 38, png: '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' },
     '4081:8580': { width: 40, height: 40, png: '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' },
 };
-const SHARED_LIBRARY_ORIGIN = "";
+const BUNDLED_LOGOS = [];
 // Dining Promo — creates Bank Rail and Crystal cards for District and Zomato.
 const BRANDS = ['district', 'zomato'];
 const THEMES = ['light', 'dark'];
@@ -221,131 +221,6 @@ const logoNodes = new Map(); // key -> source node (an image layer or a group of
 const discoveredSignatures = new Map();
 const logoEntries = new Map();
 const packagedArtwork = new Map();
-const SHARED_KEY_STORAGE = 'diningPromoGoogleSession';
-let sharedKey = '';
-let sharedEmail = '';
-let googleTicket = '';
-let sharedLogos = [];
-let sharedReady = false;
-let sharedError = '';
-let canUploadShared = { rail: false, crystal: false };
-function sendSharedStatus() {
-    figma.ui.postMessage({
-        type: 'shared-library', configured: Boolean(SHARED_LIBRARY_ORIGIN), connected: Boolean(sharedKey),
-        signingIn: Boolean(googleTicket), email: sharedEmail, canUpload: canUploadShared,
-        ready: sharedReady, error: sharedError,
-    });
-}
-async function libraryRequest(path, options = {}, accessKey = sharedKey) {
-    if (!SHARED_LIBRARY_ORIGIN)
-        throw new Error('The Google Drive library has not been configured.');
-    const url = SHARED_LIBRARY_ORIGIN + path;
-    let response;
-    try {
-        response = await fetch(url, {
-            ...options, redirect: 'error',
-            headers: accessKey ? { ...options.headers, Authorization: 'Bearer ' + accessKey } : options.headers,
-        });
-    }
-    catch {
-        throw new Error('Dining Promo could not reach the team Drive service.');
-    }
-    let payload;
-    try {
-        payload = await response.json();
-    }
-    catch {
-        throw new Error('The team Drive service returned an unexpected response. Check the deployed address.');
-    }
-    if (response.ok)
-        return payload;
-    if (response.status === 401 && accessKey && accessKey === sharedKey) {
-        await forgetSharedSession();
-        await sendLogos();
-    }
-    throw new Error(payload.error || 'The Google Drive library could not complete the request.');
-}
-async function readSharedLogos(accessKey = sharedKey) {
-    return libraryRequest('/logos', {}, accessKey);
-}
-function applySharedLibrary(result) {
-    sharedLogos = result.logos;
-    canUploadShared = result.canUpload;
-    sharedReady = true;
-    sharedError = '';
-    sendSharedStatus();
-}
-async function refreshSharedLogos() {
-    if (!sharedKey)
-        return;
-    const result = await readSharedLogos();
-    const changed = !sharedReady || JSON.stringify(result.canUpload) !== JSON.stringify(canUploadShared) ||
-        result.logos.length !== sharedLogos.length || result.logos.some((logo, i) => {
-        const before = sharedLogos[i];
-        return logo.id !== before.id || logo.name !== before.name || logo.version !== before.version ||
-            logo.format !== before.format || logo.canDelete !== before.canDelete;
-    });
-    if (changed) {
-        applySharedLibrary(result);
-        await sendLogos();
-    }
-    else if (sharedError) {
-        sharedError = '';
-        sendSharedStatus();
-    }
-}
-async function beginGoogleSignIn() {
-    const start = await libraryRequest('/auth/start', { method: 'POST' }, '');
-    if (!start.url.startsWith(SHARED_LIBRARY_ORIGIN + '/auth/browser?state='))
-        throw new Error('Invalid Google sign-in address.');
-    figma.openExternal(start.url);
-    googleTicket = start.ticket;
-    sharedError = '';
-    sendSharedStatus();
-}
-async function pollGoogleSignIn() {
-    if (!googleTicket)
-        return;
-    try {
-        const result = await libraryRequest('/auth/poll', { method: 'POST' }, googleTicket);
-        if ('pending' in result)
-            return;
-        const library = await readSharedLogos(result.token);
-        await figma.clientStorage.setAsync(SHARED_KEY_STORAGE + SHARED_LIBRARY_ORIGIN, result.token);
-        googleTicket = '';
-        sharedKey = result.token;
-        sharedEmail = result.email;
-        applySharedLibrary(library);
-        await sendLogos();
-        logoActionStatus('Signed in to the team logo library');
-    }
-    catch (error) {
-        googleTicket = '';
-        sendSharedStatus();
-        throw error;
-    }
-}
-async function forgetSharedSession() {
-    await figma.clientStorage.deleteAsync(SHARED_KEY_STORAGE + SHARED_LIBRARY_ORIGIN);
-    sharedKey = '';
-    sharedEmail = '';
-    googleTicket = '';
-    sharedLogos = [];
-    sharedReady = false;
-    sharedError = '';
-    canUploadShared = { rail: false, crystal: false };
-    sendSharedStatus();
-}
-async function disconnectSharedLibrary() {
-    try {
-        if (sharedKey)
-            await libraryRequest('/auth/logout', { method: 'POST' });
-    }
-    finally {
-        await forgetSharedSession();
-        await sendLogos();
-    }
-}
 async function findUploads() {
     const id = figma.root.getPluginData(ROOT_UPLOADS_KEY);
     const node = id ? await figma.getNodeByIdAsync(id) : null;
@@ -709,14 +584,15 @@ async function loadLogos() {
     }
     logos.push(...loadCrystalLogos(removed));
     const teamEntries = [];
-    for (const asset of sharedLogos) {
-        const key = 'shared:' + asset.id;
-        const suffix = / - (Light|Dark)(?: - (\d+))?$/i.exec(asset.name);
-        const name = suffix ? asset.name.slice(0, suffix.index) + (suffix[2] ? ' (alt ' + suffix[2] + ')' : '') : asset.name;
+    for (const asset of BUNDLED_LOGOS) {
+        const key = 'bundled:' + asset.id;
+        if (removed.has(key))
+            continue;
         packagedArtwork.set(key, asset);
+        discoveredSignatures.set(key, key);
         teamEntries.push({
-            key, name, dark: suffix?.[1].toLowerCase() === 'dark', labels: [], aspect: asset.width / asset.height,
-            thumb: figma.base64Decode(asset.png), variantOf: null, shared: true, canDelete: asset.canDelete, format: asset.format,
+            key, name: asset.name, dark: asset.dark, labels: [], aspect: asset.width / asset.height,
+            thumb: figma.base64Decode(asset.png), variantOf: null, shared: true, format: asset.format,
             crystalBox: asset.format === 'crystal' ? fitCrystalLogo(asset.width, asset.height) : undefined,
         });
     }
@@ -727,21 +603,20 @@ async function loadLogos() {
         if (light) {
             applyLogoVariants(light.key, dark.key);
             dark.variantOf = light.key;
-            light.canDelete = light.canDelete && dark.canDelete;
         }
     }
-    if (sharedReady) {
-        for (const entry of logos) {
-            if (!entry.format)
-                continue;
-            entry.hiddenFromPicker = true;
-            const matches = teamEntries.filter(logo => logo.format === entry.format && !logo.variantOf);
-            const replacement = matches.find(logo => logo.name === entry.name)
-                ?? matches.find(logo => baseName(logo.name) === baseName(entry.name));
-            entry.sharedReplacement = replacement?.key;
-            if (replacement)
-                replacement.labels = [...new Set([...replacement.labels, ...entry.labels])];
-        }
+    // the team logos take the place of this file's own logos in each layout they cover
+    const teamFormats = new Set(teamEntries.map(logo => logo.format));
+    for (const entry of logos) {
+        if (!entry.format || !teamFormats.has(entry.format))
+            continue;
+        entry.hiddenFromPicker = true;
+        const matches = teamEntries.filter(logo => logo.format === entry.format && !logo.variantOf);
+        const replacement = matches.find(logo => logo.name === entry.name)
+            ?? matches.find(logo => baseName(logo.name) === baseName(entry.name));
+        entry.sharedReplacement = replacement?.key;
+        if (replacement)
+            replacement.labels = [...new Set([...replacement.labels, ...entry.labels])];
     }
     logos.push(...teamEntries);
     for (const unit of uploads?.children ?? []) {
@@ -785,13 +660,8 @@ async function logoFromUpload(file) {
 function logoActionStatus(text, error = false) {
     figma.ui.postMessage({ type: 'status', text, error });
 }
-async function uploadLogos(files, unreadable, format) {
-    const teamUpload = Boolean(SHARED_LIBRARY_ORIGIN);
-    if (teamUpload && !sharedKey)
-        throw new Error('Connect to the team logo library to upload logos.');
-    if (teamUpload && !canUploadShared[format])
-        throw new Error('You do not have permission to upload to this Drive folder.');
-    let uploads = teamUpload ? null : await findUploads();
+async function uploadLogos(files, unreadable) {
+    let uploads = await findUploads();
     let firstKey;
     let count = 0;
     const failed = [...unreadable];
@@ -805,27 +675,13 @@ async function uploadLogos(files, unreadable, format) {
             }
             node.name = file.name.replace(/\.(png|jpe?g|svg)$/i, '').trim() || 'Uploaded logo';
             node.setPluginData(UPLOADED_ARTWORK_KEY, '1');
-            if (teamUpload) {
-                const png = await node.exportAsync({
-                    format: 'PNG', constraint: { type: node.width > node.height ? 'WIDTH' : 'HEIGHT', value: 256 },
-                });
-                const name = node.name;
-                node.remove();
-                const result = await libraryRequest('/logos', {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ name, png: figma.base64Encode(png), format }),
-                });
-                firstKey ?? (firstKey = 'shared:' + result.id);
-            }
-            else {
-                const scale = Math.min(1, 160 / Math.max(node.width, node.height));
-                if (scale < 1)
-                    node.rescale(scale);
-                await logoThumbnail(node);
-                uploads ?? (uploads = createUploads());
-                uploads.appendChild(node);
-                firstKey ?? (firstKey = node.id);
-            }
+            const scale = Math.min(1, 160 / Math.max(node.width, node.height));
+            if (scale < 1)
+                node.rescale(scale);
+            await logoThumbnail(node);
+            uploads ?? (uploads = createUploads());
+            uploads.appendChild(node);
+            firstKey ?? (firstKey = node.id);
             count++;
         }
         catch (error) {
@@ -836,42 +692,22 @@ async function uploadLogos(files, unreadable, format) {
             failed.push(file.name);
         }
     }
-    if (count) {
-        if (teamUpload)
-            applySharedLibrary(await readSharedLogos());
+    if (count)
         await sendLogos(firstKey);
-    }
     if (failed.length) {
         const prefix = count ? `Uploaded ${count}. ` : '';
         logoActionStatus(prefix + `Could not upload ${failed.length} file${failed.length === 1 ? '' : 's'}: ${failed[0]}` +
             (failed.length > 1 ? ' and others.' : '.') + (firstError ? ' ' + firstError : ' Use a valid PNG, JPG or SVG.'), true);
     }
     else {
-        logoActionStatus(`Uploaded ${count} logo${count === 1 ? '' : 's'}` + (teamUpload ? ' to the team library' : ' to this file'));
+        logoActionStatus(`Uploaded ${count} logo${count === 1 ? '' : 's'} to this file`);
     }
 }
 async function deleteLogo(key) {
     const entry = logoEntries.get(key);
     if (!entry)
         throw new Error('This logo is no longer available.');
-    if (entry.shared) {
-        if (!entry.canDelete)
-            throw new Error('You do not have permission to delete this logo in Drive.');
-        const variant = logoVariants.get(key);
-        try {
-            for (const k of variant ? [variant.light, variant.dark] : [key]) {
-                const id = k.slice('shared:'.length);
-                await libraryRequest('/logos/' + encodeURIComponent(id), { method: 'DELETE' });
-                sharedLogos = sharedLogos.filter(logo => logo.id !== id);
-            }
-        }
-        finally {
-            await sendLogos();
-        }
-        logoActionStatus('Moved the logo to Google Drive trash');
-        return;
-    }
-    else if (discoveredSignatures.has(key)) {
+    if (discoveredSignatures.has(key)) {
         const removed = removedSignatures();
         const variant = logoVariants.get(key);
         for (const k of variant ? [variant.light, variant.dark] : [key]) {
@@ -1253,17 +1089,8 @@ async function handleMessage(msg) {
         switch (msg.type) {
             case 'init':
                 figma.ui.postMessage({ type: 'promo-previews', formats: promoPreviews() });
-                if (SHARED_LIBRARY_ORIGIN) {
-                    sharedKey = (await figma.clientStorage.getAsync(SHARED_KEY_STORAGE + SHARED_LIBRARY_ORIGIN)) || '';
-                }
-                sendSharedStatus();
                 await sendLogos();
                 sendSelection();
-                if (sharedKey) {
-                    const session = await libraryRequest('/auth/session');
-                    sharedEmail = session.email;
-                }
-                await refreshSharedLogos();
                 break;
             case 'refresh-logos':
                 await sendLogos();
@@ -1276,22 +1103,10 @@ async function handleMessage(msg) {
                 await sendLogos();
                 break;
             case 'upload-logos':
-                await uploadLogos(msg.files, msg.unreadable, msg.format);
+                await uploadLogos(msg.files, msg.unreadable);
                 break;
             case 'delete-logo':
                 await deleteLogo(msg.key);
-                break;
-            case 'connect-shared-library':
-                await beginGoogleSignIn();
-                break;
-            case 'poll-shared-sign-in':
-                await pollGoogleSignIn();
-                break;
-            case 'disconnect-shared-library':
-                await disconnectSharedLibrary();
-                break;
-            case 'refresh-shared-library':
-                await refreshSharedLogos();
                 break;
             case 'create':
                 await createCards(msg);
@@ -1302,19 +1117,10 @@ async function handleMessage(msg) {
         }
     }
     catch (e) {
-        const message = e instanceof Error ? e.message : String(e);
-        if (SHARED_LIBRARY_ORIGIN && (msg.type === 'init' || msg.type === 'refresh-shared-library' ||
-            msg.type === 'connect-shared-library' || msg.type === 'poll-shared-sign-in')) {
-            sharedError = message;
-            sendSharedStatus();
-        }
-        figma.ui.postMessage({ type: 'status', text: message, error: true });
+        figma.ui.postMessage({ type: 'status', text: e instanceof Error ? e.message : String(e), error: true });
     }
     finally {
-        if (msg.type === 'poll-shared-sign-in')
-            figma.ui.postMessage({ type: 'sign-in-poll-done' });
-        if (msg.type === 'upload-logos' || msg.type === 'delete-logo' ||
-            msg.type === 'connect-shared-library' || msg.type === 'disconnect-shared-library') {
+        if (msg.type === 'upload-logos' || msg.type === 'delete-logo') {
             figma.ui.postMessage({ type: 'logo-action-done' });
         }
     }

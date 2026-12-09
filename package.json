@@ -8,9 +8,7 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "watch": "npm run build -- --watch",
-    "configure:library": "node scripts/configure-library.mjs",
-    "library:serve": "node scripts/drive-library.mjs",
-    "start": "node scripts/drive-library.mjs"
+    "bundle:logos": "node scripts/bundle-logos.mjs"
   },
   "author": "",
   "license": "",
@@ -21,11 +19,5 @@
     "eslint": "^9.39.4",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.57.1"
-  },
-  "dependencies": {
-    "google-auth-library": "^11.4.0"
-  },
-  "engines": {
-    "node": ">=22"
   }
 }

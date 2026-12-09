@@ -9,5 +9,5 @@
       "./node_modules/@figma"
     ]
   },
-  "files": ["crystal-assets.ts", "shared-config.ts", "code.ts"]
+  "files": ["crystal-assets.ts", "bundled-logos.ts", "code.ts"]
 }
