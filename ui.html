@@ -143,8 +143,7 @@
   .sheet-toolbar .btn { flex: none; }
   .library-sharing { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .library-sharing p { color: var(--muted); font-size: 12px; }
-  .library-connect { display: flex; gap: 8px; align-items: center; }
-  .library-connect input { flex: 1; }
+  .sign-in-prompt { justify-content: flex-start; }
   .logos { display: grid; grid-template-columns: repeat(auto-fill, minmax(89px, 1fr)); gap: 7px; align-content: start; min-height: 110px;
     max-height: min(49vh, 425px); overflow: auto; padding: 12px 18px; background: var(--bg); }
   .logo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; padding: 4px;
@@ -198,6 +197,7 @@
           <p class="subtitle selbadge" id="selbadge" hidden></p>
         </div>
       </header>
+      <button class="btn secondary sign-in-prompt" id="introGoogle" hidden>Sign in with Google to use team logos</button>
 
       <section class="preview-section" aria-labelledby="previewTitle">
         <div class="preview-head">
@@ -272,12 +272,8 @@ PAY</textarea>
     </div>
     <div class="library-sharing">
       <p id="libraryScope">Uploads are saved in this file.</p>
-      <button class="btn secondary" id="teamLibrary" type="button" hidden>Connect</button>
+      <button class="btn secondary" id="teamLibrary" type="button" hidden>Sign in with Google</button>
     </div>
-    <form class="library-connect" id="teamConnect" hidden>
-      <input id="teamKey" type="password" placeholder="Team library access key" aria-label="Team library access key" autocomplete="off" required>
-      <button class="btn primary" type="submit">Connect</button>
-    </form>
   </div>
   <div class="logos" id="logos" aria-label="Available logos"><div class="empty">Loading logos…</div></div>
   <div class="sheet-footer">
@@ -331,6 +327,9 @@ const state = {
   logoAction: false,
   sharedConfigured: false,
   sharedConnected: false,
+  signingIn: false,
+  googlePollPending: false,
+  sharedCanUpload: {},
   logoKey: null,
   editingLogoKey: null,
   editingArtwork: {},
@@ -354,7 +353,8 @@ function fillSelect(sel, items) {
 }
 function darkTwin(l) { return state.logos.find((x) => x.variantOf === l.key) || null; }
 function logoForFormat(key, format = state.format) {
-  const logo = state.logos.find((l) => l.key === key);
+  let logo = state.logos.find((l) => l.key === key);
+  if (logo?.sharedReplacement) logo = state.logos.find((l) => l.key === logo.sharedReplacement) || logo;
   if (!logo?.format || logo.format === format) return logo;
   return state.logos.find((l) => l.key === logo.alternateKey);
 }
@@ -370,7 +370,7 @@ function logoForTheme(key, theme) {
   return l.variantOf ? state.logos.find((x) => x.key === l.variantOf) || l : l;
 }
 function currentLogo() { return logoForFormat(state.logoKey) || null; }
-function availableLogos() { return state.logos.filter((l) => !l.format || l.format === state.format); }
+function availableLogos() { return state.logos.filter((l) => !l.hiddenFromPicker && (!l.format || l.format === state.format)); }
 
 // Top-label dropdown: every label, with the selected bank's own labels listed first.
 // Option values are the label text itself.
@@ -443,10 +443,11 @@ function renderLogos() {
   const scrollTop = box.scrollTop;
   box.innerHTML = '';
   const selected = currentLogo();
-  $('uploadLogos').disabled = !state.logosReady || state.logoAction || (state.sharedConfigured && !state.sharedConnected);
+  $('uploadLogos').disabled = !state.logosReady || state.logoAction ||
+    (state.sharedConfigured && (!state.sharedConnected || state.sharedCanUpload[state.format] !== true));
   $('teamLibrary').disabled = state.logoAction;
-  $('teamConnect').querySelector('button').disabled = state.logoAction;
-  $('deleteLogo').disabled = state.logoAction || !selected;
+  $('introGoogle').disabled = state.logoAction;
+  $('deleteLogo').disabled = state.logoAction || !selected || selected.hiddenFromPicker || selected.canDelete === false;
   $('update').disabled = state.logoAction;
   $('create').disabled = state.logoAction || !state.formats.has(state.format);
   $('librarySelection').textContent = selected ? selected.name : 'No library logo selected';
@@ -541,8 +542,6 @@ $('openLibrary').onclick = () => {
 $('doneLibrary').onclick = () => $('library').close();
 $('library').addEventListener('close', () => {
   closeDelete();
-  $('teamConnect').hidden = true;
-  $('teamKey').value = '';
 });
 $('library').addEventListener('cancel', (event) => {
   if ($('deleteConfirm').hidden) return;
@@ -552,22 +551,18 @@ $('library').addEventListener('cancel', (event) => {
 });
 
 $('teamLibrary').onclick = () => {
-  if (state.sharedConnected) {
-    startLogoAction();
-    post({ type: 'disconnect-shared-library' });
-    return;
-  }
-  $('teamConnect').hidden = !$('teamConnect').hidden;
-  if (!$('teamConnect').hidden) $('teamKey').focus();
-};
-$('teamConnect').onsubmit = (event) => {
-  event.preventDefault();
-  const accessKey = $('teamKey').value.trim();
-  if (!accessKey || state.logoAction) return;
   startLogoAction();
-  $('teamKey').value = '';
-  post({ type: 'connect-shared-library', accessKey });
+  post({ type: state.sharedConnected || state.signingIn ? 'disconnect-shared-library' : 'connect-shared-library' });
 };
+$('introGoogle').onclick = () => {
+  $('openLibrary').click();
+  if (!state.signingIn) $('teamLibrary').click();
+};
+setInterval(() => {
+  if (!state.signingIn || state.googlePollPending) return;
+  state.googlePollPending = true;
+  post({ type: 'poll-shared-sign-in' });
+}, 2500);
 setInterval(() => {
   if ($('library').open && state.sharedConnected && !state.logoAction) post({ type: 'refresh-shared-library' });
 }, 30000);
@@ -592,7 +587,7 @@ $('logoFiles').onchange = async (event) => {
     }
   }
   if (files.length) {
-    post({ type: 'upload-logos', files, unreadable });
+    post({ type: 'upload-logos', files, unreadable, format: state.format });
   } else {
     state.logoAction = false;
     renderLogos();
@@ -604,7 +599,7 @@ $('deleteLogo').onclick = () => {
   const logo = currentLogo();
   if (!logo) return;
   $('deletePrompt').textContent = logo.shared
-    ? `Delete “${logo.name}” from the team library for everyone?`
+    ? `Move ${darkTwin(logo) ? 'both versions of ' : ''}“${logo.name}” to Google Drive trash for everyone?`
     : darkTwin(logo)
     ? `Delete the light and dark versions of “${logo.name}” from the picker?`
     : `Delete “${logo.name}” from the picker?`;
@@ -807,6 +802,7 @@ window.onmessage = (ev) => {
     state.logos = msg.logos.map((l) => ({
       key: l.key, name: l.name, aspect: l.aspect, dark: l.dark, labels: l.labels || [], variantOf: l.variantOf || null,
       format: l.format, alternateKey: l.alternateKey, crystalBox: l.crystalBox, shared: l.shared,
+      canDelete: l.canDelete, hiddenFromPicker: l.hiddenFromPicker, sharedReplacement: l.sharedReplacement,
       url: logoUrl(l.thumb),
     }));
     if (msg.selectKey && state.logos.some((l) => l.key === msg.selectKey)) {
@@ -861,12 +857,18 @@ window.onmessage = (ev) => {
   } else if (msg.type === 'shared-library') {
     state.sharedConfigured = msg.configured;
     state.sharedConnected = msg.connected;
+    state.signingIn = msg.signingIn;
+    state.sharedCanUpload = msg.canUpload ?? {};
+    $('introGoogle').hidden = !msg.configured || msg.connected;
+    $('introGoogle').textContent = msg.signingIn ? 'Finish Google sign-in in your browser' : 'Sign in with Google to use team logos';
     $('teamLibrary').hidden = !msg.configured;
-    $('teamLibrary').textContent = msg.connected ? 'Disconnect' : 'Connect';
-    if (msg.connected) $('teamConnect').hidden = true;
+    $('teamLibrary').textContent = msg.connected ? 'Sign out' : msg.signingIn ? 'Cancel sign-in' : 'Sign in with Google';
     $('libraryScope').textContent = !msg.configured ? 'Uploads are saved in this file.'
-      : msg.connected ? 'Uploads are shared across the team.' : 'Connect to upload logos for your team.';
+      : msg.connected ? `Team library · ${msg.email || 'Zomato Google account'}`
+      : msg.signingIn ? 'Finish signing in with your Zomato account in the browser.' : 'Sign in with your Zomato account to use team logos.';
     renderLogos();
+  } else if (msg.type === 'sign-in-poll-done') {
+    state.googlePollPending = false;
   } else if (msg.type === 'logo-action-done') {
     state.logoAction = false;
     renderLogos();

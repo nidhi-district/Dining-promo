@@ -170,9 +170,10 @@ type UIMsg =
   | { type: 'refresh-logos' }
   | { type: 'use-selection-as-library' }
   | { type: 'reset-library' }
-  | { type: 'upload-logos'; files: LogoUpload[]; unreadable: string[] }
+  | { type: 'upload-logos'; files: LogoUpload[]; unreadable: string[]; format: CardFormat }
   | { type: 'delete-logo'; key: string }
-  | { type: 'connect-shared-library'; accessKey: string }
+  | { type: 'connect-shared-library' }
+  | { type: 'poll-shared-sign-in' }
   | { type: 'disconnect-shared-library' }
   | { type: 'refresh-shared-library' }
   | CreateMsg
@@ -190,11 +191,15 @@ interface LogoEntry {
   alternateKey?: string;
   crystalBox?: CrystalBox;
   shared?: boolean;
+  canDelete?: boolean;
+  hiddenFromPicker?: boolean;
+  sharedReplacement?: string;
 }
 
 type CrystalBox = { x: number; y: number; width: number; height: number };
 type LogoAsset = { width: number; height: number; png: string };
-type SharedLogo = LogoAsset & { id: string; name: string };
+type SharedLogo = LogoAsset & { id: string; name: string; format: CardFormat; canDelete: boolean; version?: string };
+type SharedLibrary = { logos: SharedLogo[]; canUpload: Record<CardFormat, boolean> };
 
 // ---------- Fonts ----------
 let FONT_MEDIUM: FontName = { family: 'Be Vietnam Pro', style: 'Medium' };
@@ -241,57 +246,110 @@ const logoNodes = new Map<string, SceneNode>(); // key -> source node (an image 
 const discoveredSignatures = new Map<string, string>();
 const logoEntries = new Map<string, LogoEntry>();
 const packagedArtwork = new Map<string, LogoAsset>();
-const SHARED_KEY_STORAGE = 'diningPromoSharedLibraryAccess';
+const SHARED_KEY_STORAGE = 'diningPromoGoogleSession';
 let sharedKey = '';
+let sharedEmail = '';
+let googleTicket = '';
 let sharedLogos: SharedLogo[] = [];
+let sharedReady = false;
+let canUploadShared = { rail: false, crystal: false };
 
 function sendSharedStatus() {
   figma.ui.postMessage({
     type: 'shared-library', configured: Boolean(SHARED_LIBRARY_ORIGIN), connected: Boolean(sharedKey),
+    signingIn: Boolean(googleTicket), email: sharedEmail, canUpload: canUploadShared,
   });
 }
 
-async function sharedRequest(path: string, options: FetchOptions = {}, accessKey = sharedKey) {
-  if (!SHARED_LIBRARY_ORIGIN || !accessKey) throw new Error('Connect to the team logo library first.');
-  const url = SHARED_LIBRARY_ORIGIN + '/logos' + path;
+async function libraryRequest(path: string, options: FetchOptions = {}, accessKey = sharedKey) {
+  if (!SHARED_LIBRARY_ORIGIN) throw new Error('The Google Drive library has not been configured.');
+  const url = SHARED_LIBRARY_ORIGIN + path;
   const response = await fetch(url, {
     ...options, redirect: 'error',
-    headers: { ...options.headers, Authorization: 'Bearer ' + accessKey },
+    headers: accessKey ? { ...options.headers, Authorization: 'Bearer ' + accessKey } : options.headers,
   });
-  if (response.status === 401) throw new Error('The team library access key was rejected.');
-  if (!response.ok) throw new Error('The team logo library returned an error. Try again.');
-  return response.json();
+  const payload = await response.json();
+  if (response.ok) return payload;
+  if (response.status === 401 && accessKey && accessKey === sharedKey) {
+    await forgetSharedSession();
+    await sendLogos();
+  }
+  throw new Error(payload.error || 'The Google Drive library could not complete the request.');
 }
 
-async function readSharedLogos(accessKey = sharedKey): Promise<SharedLogo[]> {
-  const result = await sharedRequest('', {}, accessKey) as { logos: SharedLogo[] };
-  return result.logos;
+async function readSharedLogos(accessKey = sharedKey): Promise<SharedLibrary> {
+  return libraryRequest('/logos', {}, accessKey);
+}
+
+function applySharedLibrary(result: SharedLibrary) {
+  sharedLogos = result.logos;
+  canUploadShared = result.canUpload;
+  sharedReady = true;
+  sendSharedStatus();
 }
 
 async function refreshSharedLogos() {
   if (!sharedKey) return;
-  const logos = await readSharedLogos();
-  if (logos.length === sharedLogos.length && logos.every((logo, i) => logo.id === sharedLogos[i].id)) return;
-  sharedLogos = logos;
-  await sendLogos();
+  const result = await readSharedLogos();
+  const changed = !sharedReady || JSON.stringify(result.canUpload) !== JSON.stringify(canUploadShared) ||
+    result.logos.length !== sharedLogos.length || result.logos.some((logo, i) => {
+      const before = sharedLogos[i];
+      return logo.id !== before.id || logo.name !== before.name || logo.version !== before.version ||
+        logo.format !== before.format || logo.canDelete !== before.canDelete;
+    });
+  if (changed) {
+    applySharedLibrary(result);
+    await sendLogos();
+  }
 }
 
-async function connectSharedLibrary(accessKey: string) {
-  const logos = await readSharedLogos(accessKey);
-  await figma.clientStorage.setAsync(SHARED_KEY_STORAGE + SHARED_LIBRARY_ORIGIN, accessKey);
-  sharedKey = accessKey;
-  sharedLogos = logos;
+async function beginGoogleSignIn() {
+  const start = await libraryRequest('/auth/start', { method: 'POST' }, '') as { url: string; ticket: string };
+  if (!start.url.startsWith(SHARED_LIBRARY_ORIGIN + '/auth/browser?state=')) throw new Error('Invalid Google sign-in address.');
+  figma.openExternal(start.url);
+  googleTicket = start.ticket;
   sendSharedStatus();
-  await sendLogos();
-  logoActionStatus('Connected to the team logo library');
+}
+
+async function pollGoogleSignIn() {
+  if (!googleTicket) return;
+  try {
+    const result = await libraryRequest('/auth/poll', { method: 'POST' }, googleTicket) as
+      { pending: true } | { token: string; email: string };
+    if ('pending' in result) return;
+    const library = await readSharedLogos(result.token);
+    await figma.clientStorage.setAsync(SHARED_KEY_STORAGE + SHARED_LIBRARY_ORIGIN, result.token);
+    googleTicket = '';
+    sharedKey = result.token;
+    sharedEmail = result.email;
+    applySharedLibrary(library);
+    await sendLogos();
+    logoActionStatus('Signed in to the team logo library');
+  } catch (error) {
+    googleTicket = '';
+    sendSharedStatus();
+    throw error;
+  }
+}
+
+async function forgetSharedSession() {
+  await figma.clientStorage.deleteAsync(SHARED_KEY_STORAGE + SHARED_LIBRARY_ORIGIN);
+  sharedKey = '';
+  sharedEmail = '';
+  googleTicket = '';
+  sharedLogos = [];
+  sharedReady = false;
+  canUploadShared = { rail: false, crystal: false };
+  sendSharedStatus();
 }
 
 async function disconnectSharedLibrary() {
-  await figma.clientStorage.deleteAsync(SHARED_KEY_STORAGE + SHARED_LIBRARY_ORIGIN);
-  sharedKey = '';
-  sharedLogos = [];
-  sendSharedStatus();
-  await sendLogos();
+  try {
+    if (sharedKey) await libraryRequest('/auth/logout', { method: 'POST' });
+  } finally {
+    await forgetSharedSession();
+    await sendLogos();
+  }
 }
 
 async function findUploads(): Promise<FrameNode | null> {
@@ -650,14 +708,40 @@ async function loadLogos(): Promise<{ logos: LogoEntry[]; source: string | null 
     if (twin) l.labels = twin.labels.slice();
   }
   logos.push(...loadCrystalLogos(removed));
+  const teamEntries: LogoEntry[] = [];
   for (const asset of sharedLogos) {
     const key = 'shared:' + asset.id;
+    const suffix = / - (Light|Dark)(?: - (\d+))?$/i.exec(asset.name);
+    const name = suffix ? asset.name.slice(0, suffix.index) + (suffix[2] ? ' (alt ' + suffix[2] + ')' : '') : asset.name;
     packagedArtwork.set(key, asset);
-    logos.push({
-      key, name: asset.name, dark: false, labels: [], aspect: asset.width / asset.height,
-      thumb: figma.base64Decode(asset.png), variantOf: null, shared: true,
+    teamEntries.push({
+      key, name, dark: suffix?.[1].toLowerCase() === 'dark', labels: [], aspect: asset.width / asset.height,
+      thumb: figma.base64Decode(asset.png), variantOf: null, shared: true, canDelete: asset.canDelete, format: asset.format,
+      crystalBox: asset.format === 'crystal' ? fitCrystalLogo(asset.width, asset.height) : undefined,
     });
   }
+  for (const dark of teamEntries.filter(logo => logo.dark)) {
+    const candidates = teamEntries.filter(logo => logo.format === dark.format && !logo.dark && !logoVariants.has(logo.key));
+    const light = candidates.find(logo => logo.name === dark.name)
+      ?? candidates.find(logo => baseName(logo.name) === baseName(dark.name));
+    if (light) {
+      applyLogoVariants(light.key, dark.key);
+      dark.variantOf = light.key;
+      light.canDelete = light.canDelete && dark.canDelete;
+    }
+  }
+  if (sharedReady) {
+    for (const entry of logos) {
+      if (!entry.format) continue;
+      entry.hiddenFromPicker = true;
+      const matches = teamEntries.filter(logo => logo.format === entry.format && !logo.variantOf);
+      const replacement = matches.find(logo => logo.name === entry.name)
+        ?? matches.find(logo => baseName(logo.name) === baseName(entry.name));
+      entry.sharedReplacement = replacement?.key;
+      if (replacement) replacement.labels = [...new Set([...replacement.labels, ...entry.labels])];
+    }
+  }
+  logos.push(...teamEntries);
   for (const unit of uploads?.children ?? []) {
     if (!unit.visible || unit.width <= 0 || unit.height <= 0) continue;
     try {
@@ -672,7 +756,7 @@ async function loadLogos(): Promise<{ logos: LogoEntry[]; source: string | null 
   for (const entry of logos) {
     logoEntries.set(entry.key, entry);
     if (!entry.format) continue;
-    const otherFormat = logos.filter((logo) => logo.format && logo.format !== entry.format && !logo.variantOf);
+    const otherFormat = logos.filter((logo) => logo.format && logo.format !== entry.format && !logo.variantOf && !logo.hiddenFromPicker);
     entry.alternateKey = (otherFormat.find((logo) => logo.name === entry.name)
       ?? otherFormat.find((logo) => baseName(logo.name) === baseName(entry.name)))?.key;
   }
@@ -699,9 +783,10 @@ function logoActionStatus(text: string, error = false) {
   figma.ui.postMessage({ type: 'status', text, error });
 }
 
-async function uploadLogos(files: LogoUpload[], unreadable: string[]) {
+async function uploadLogos(files: LogoUpload[], unreadable: string[], format: CardFormat) {
   const teamUpload = Boolean(SHARED_LIBRARY_ORIGIN);
   if (teamUpload && !sharedKey) throw new Error('Connect to the team logo library to upload logos.');
+  if (teamUpload && !canUploadShared[format]) throw new Error('You do not have permission to upload to this Drive folder.');
   let uploads = teamUpload ? null : await findUploads();
   let firstKey: string | undefined;
   let count = 0;
@@ -720,12 +805,13 @@ async function uploadLogos(files: LogoUpload[], unreadable: string[]) {
         const png = await node.exportAsync({
           format: 'PNG', constraint: { type: node.width > node.height ? 'WIDTH' : 'HEIGHT', value: 256 },
         });
-        const result = await sharedRequest('', {
+        const name = node.name;
+        node.remove();
+        const result = await libraryRequest('/logos', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: node.name, png: figma.base64Encode(png) }),
+          body: JSON.stringify({ name, png: figma.base64Encode(png), format }),
         }) as { id: string };
         firstKey ??= 'shared:' + result.id;
-        node.remove();
       } else {
         const scale = Math.min(1, 160 / Math.max(node.width, node.height));
         if (scale < 1) node.rescale(scale);
@@ -742,7 +828,7 @@ async function uploadLogos(files: LogoUpload[], unreadable: string[]) {
     }
   }
   if (count) {
-    if (teamUpload) sharedLogos = await readSharedLogos();
+    if (teamUpload) applySharedLibrary(await readSharedLogos());
     await sendLogos(firstKey);
   }
   if (failed.length) {
@@ -758,9 +844,19 @@ async function deleteLogo(key: string) {
   const entry = logoEntries.get(key);
   if (!entry) throw new Error('This logo is no longer available.');
   if (entry.shared) {
-    const id = key.slice('shared:'.length);
-    await sharedRequest('/' + encodeURIComponent(id), { method: 'DELETE' });
-    sharedLogos = sharedLogos.filter((logo) => logo.id !== id);
+    if (!entry.canDelete) throw new Error('You do not have permission to delete this logo in Drive.');
+    const variant = logoVariants.get(key);
+    try {
+      for (const k of variant ? [variant.light, variant.dark] : [key]) {
+        const id = k.slice('shared:'.length);
+        await libraryRequest('/logos/' + encodeURIComponent(id), { method: 'DELETE' });
+        sharedLogos = sharedLogos.filter(logo => logo.id !== id);
+      }
+    } finally {
+      await sendLogos();
+    }
+    logoActionStatus('Moved the logo to Google Drive trash');
+    return;
   } else if (discoveredSignatures.has(key)) {
     const removed = removedSignatures();
     const variant = logoVariants.get(key);
@@ -776,7 +872,7 @@ async function deleteLogo(key: string) {
     node.remove();
   }
   await sendLogos();
-  logoActionStatus(entry.shared ? 'Deleted logo from the team library' : 'Deleted logo from the picker');
+  logoActionStatus('Deleted logo from the picker');
 }
 
 // ---------- Card building ----------
@@ -802,7 +898,8 @@ function makeText(chars: string, font: FontName, size: number, lh: number, color
 
 // light cards get the light artwork and dark cards the dark artwork, when the file has both
 function logoForFormat(key: string | null, format: CardFormat): LogoEntry | undefined {
-  const entry = logoEntries.get(key ?? '');
+  let entry = logoEntries.get(key ?? '');
+  if (entry?.sharedReplacement) entry = logoEntries.get(entry.sharedReplacement) ?? entry;
   if (!entry?.format || entry.format === format) return entry;
   return entry.alternateKey ? logoEntries.get(entry.alternateKey) : undefined;
 }
@@ -1161,6 +1258,10 @@ async function handleMessage(msg: UIMsg) {
         sendSharedStatus();
         await sendLogos();
         sendSelection();
+        if (sharedKey) {
+          const session = await libraryRequest('/auth/session') as { email: string };
+          sharedEmail = session.email;
+        }
         await refreshSharedLogos();
         break;
       case 'refresh-logos':
@@ -1174,13 +1275,16 @@ async function handleMessage(msg: UIMsg) {
         await sendLogos();
         break;
       case 'upload-logos':
-        await uploadLogos(msg.files, msg.unreadable);
+        await uploadLogos(msg.files, msg.unreadable, msg.format);
         break;
       case 'delete-logo':
         await deleteLogo(msg.key);
         break;
       case 'connect-shared-library':
-        await connectSharedLibrary(msg.accessKey);
+        await beginGoogleSignIn();
+        break;
+      case 'poll-shared-sign-in':
+        await pollGoogleSignIn();
         break;
       case 'disconnect-shared-library':
         await disconnectSharedLibrary();
@@ -1198,6 +1302,7 @@ async function handleMessage(msg: UIMsg) {
   } catch (e) {
     figma.ui.postMessage({ type: 'status', text: 'Error: ' + (e instanceof Error ? e.message : String(e)), error: true });
   } finally {
+    if (msg.type === 'poll-shared-sign-in') figma.ui.postMessage({ type: 'sign-in-poll-done' });
     if (msg.type === 'upload-logos' || msg.type === 'delete-logo' ||
       msg.type === 'connect-shared-library' || msg.type === 'disconnect-shared-library') {
       figma.ui.postMessage({ type: 'logo-action-done' });

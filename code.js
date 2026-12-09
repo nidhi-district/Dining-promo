@@ -221,56 +221,109 @@ const logoNodes = new Map(); // key -> source node (an image layer or a group of
 const discoveredSignatures = new Map();
 const logoEntries = new Map();
 const packagedArtwork = new Map();
-const SHARED_KEY_STORAGE = 'diningPromoSharedLibraryAccess';
+const SHARED_KEY_STORAGE = 'diningPromoGoogleSession';
 let sharedKey = '';
+let sharedEmail = '';
+let googleTicket = '';
 let sharedLogos = [];
+let sharedReady = false;
+let canUploadShared = { rail: false, crystal: false };
 function sendSharedStatus() {
     figma.ui.postMessage({
         type: 'shared-library', configured: Boolean(SHARED_LIBRARY_ORIGIN), connected: Boolean(sharedKey),
+        signingIn: Boolean(googleTicket), email: sharedEmail, canUpload: canUploadShared,
     });
 }
-async function sharedRequest(path, options = {}, accessKey = sharedKey) {
-    if (!SHARED_LIBRARY_ORIGIN || !accessKey)
-        throw new Error('Connect to the team logo library first.');
-    const url = SHARED_LIBRARY_ORIGIN + '/logos' + path;
+async function libraryRequest(path, options = {}, accessKey = sharedKey) {
+    if (!SHARED_LIBRARY_ORIGIN)
+        throw new Error('The Google Drive library has not been configured.');
+    const url = SHARED_LIBRARY_ORIGIN + path;
     const response = await fetch(url, {
         ...options, redirect: 'error',
-        headers: { ...options.headers, Authorization: 'Bearer ' + accessKey },
+        headers: accessKey ? { ...options.headers, Authorization: 'Bearer ' + accessKey } : options.headers,
     });
-    if (response.status === 401)
-        throw new Error('The team library access key was rejected.');
-    if (!response.ok)
-        throw new Error('The team logo library returned an error. Try again.');
-    return response.json();
+    const payload = await response.json();
+    if (response.ok)
+        return payload;
+    if (response.status === 401 && accessKey && accessKey === sharedKey) {
+        await forgetSharedSession();
+        await sendLogos();
+    }
+    throw new Error(payload.error || 'The Google Drive library could not complete the request.');
 }
 async function readSharedLogos(accessKey = sharedKey) {
-    const result = await sharedRequest('', {}, accessKey);
-    return result.logos;
+    return libraryRequest('/logos', {}, accessKey);
+}
+function applySharedLibrary(result) {
+    sharedLogos = result.logos;
+    canUploadShared = result.canUpload;
+    sharedReady = true;
+    sendSharedStatus();
 }
 async function refreshSharedLogos() {
     if (!sharedKey)
         return;
-    const logos = await readSharedLogos();
-    if (logos.length === sharedLogos.length && logos.every((logo, i) => logo.id === sharedLogos[i].id))
-        return;
-    sharedLogos = logos;
-    await sendLogos();
+    const result = await readSharedLogos();
+    const changed = !sharedReady || JSON.stringify(result.canUpload) !== JSON.stringify(canUploadShared) ||
+        result.logos.length !== sharedLogos.length || result.logos.some((logo, i) => {
+        const before = sharedLogos[i];
+        return logo.id !== before.id || logo.name !== before.name || logo.version !== before.version ||
+            logo.format !== before.format || logo.canDelete !== before.canDelete;
+    });
+    if (changed) {
+        applySharedLibrary(result);
+        await sendLogos();
+    }
 }
-async function connectSharedLibrary(accessKey) {
-    const logos = await readSharedLogos(accessKey);
-    await figma.clientStorage.setAsync(SHARED_KEY_STORAGE + SHARED_LIBRARY_ORIGIN, accessKey);
-    sharedKey = accessKey;
-    sharedLogos = logos;
+async function beginGoogleSignIn() {
+    const start = await libraryRequest('/auth/start', { method: 'POST' }, '');
+    if (!start.url.startsWith(SHARED_LIBRARY_ORIGIN + '/auth/browser?state='))
+        throw new Error('Invalid Google sign-in address.');
+    figma.openExternal(start.url);
+    googleTicket = start.ticket;
     sendSharedStatus();
-    await sendLogos();
-    logoActionStatus('Connected to the team logo library');
 }
-async function disconnectSharedLibrary() {
+async function pollGoogleSignIn() {
+    if (!googleTicket)
+        return;
+    try {
+        const result = await libraryRequest('/auth/poll', { method: 'POST' }, googleTicket);
+        if ('pending' in result)
+            return;
+        const library = await readSharedLogos(result.token);
+        await figma.clientStorage.setAsync(SHARED_KEY_STORAGE + SHARED_LIBRARY_ORIGIN, result.token);
+        googleTicket = '';
+        sharedKey = result.token;
+        sharedEmail = result.email;
+        applySharedLibrary(library);
+        await sendLogos();
+        logoActionStatus('Signed in to the team logo library');
+    }
+    catch (error) {
+        googleTicket = '';
+        sendSharedStatus();
+        throw error;
+    }
+}
+async function forgetSharedSession() {
     await figma.clientStorage.deleteAsync(SHARED_KEY_STORAGE + SHARED_LIBRARY_ORIGIN);
     sharedKey = '';
+    sharedEmail = '';
+    googleTicket = '';
     sharedLogos = [];
+    sharedReady = false;
+    canUploadShared = { rail: false, crystal: false };
     sendSharedStatus();
-    await sendLogos();
+}
+async function disconnectSharedLibrary() {
+    try {
+        if (sharedKey)
+            await libraryRequest('/auth/logout', { method: 'POST' });
+    }
+    finally {
+        await forgetSharedSession();
+        await sendLogos();
+    }
 }
 async function findUploads() {
     const id = figma.root.getPluginData(ROOT_UPLOADS_KEY);
@@ -634,14 +687,42 @@ async function loadLogos() {
             l.labels = twin.labels.slice();
     }
     logos.push(...loadCrystalLogos(removed));
+    const teamEntries = [];
     for (const asset of sharedLogos) {
         const key = 'shared:' + asset.id;
+        const suffix = / - (Light|Dark)(?: - (\d+))?$/i.exec(asset.name);
+        const name = suffix ? asset.name.slice(0, suffix.index) + (suffix[2] ? ' (alt ' + suffix[2] + ')' : '') : asset.name;
         packagedArtwork.set(key, asset);
-        logos.push({
-            key, name: asset.name, dark: false, labels: [], aspect: asset.width / asset.height,
-            thumb: figma.base64Decode(asset.png), variantOf: null, shared: true,
+        teamEntries.push({
+            key, name, dark: suffix?.[1].toLowerCase() === 'dark', labels: [], aspect: asset.width / asset.height,
+            thumb: figma.base64Decode(asset.png), variantOf: null, shared: true, canDelete: asset.canDelete, format: asset.format,
+            crystalBox: asset.format === 'crystal' ? fitCrystalLogo(asset.width, asset.height) : undefined,
         });
     }
+    for (const dark of teamEntries.filter(logo => logo.dark)) {
+        const candidates = teamEntries.filter(logo => logo.format === dark.format && !logo.dark && !logoVariants.has(logo.key));
+        const light = candidates.find(logo => logo.name === dark.name)
+            ?? candidates.find(logo => baseName(logo.name) === baseName(dark.name));
+        if (light) {
+            applyLogoVariants(light.key, dark.key);
+            dark.variantOf = light.key;
+            light.canDelete = light.canDelete && dark.canDelete;
+        }
+    }
+    if (sharedReady) {
+        for (const entry of logos) {
+            if (!entry.format)
+                continue;
+            entry.hiddenFromPicker = true;
+            const matches = teamEntries.filter(logo => logo.format === entry.format && !logo.variantOf);
+            const replacement = matches.find(logo => logo.name === entry.name)
+                ?? matches.find(logo => baseName(logo.name) === baseName(entry.name));
+            entry.sharedReplacement = replacement?.key;
+            if (replacement)
+                replacement.labels = [...new Set([...replacement.labels, ...entry.labels])];
+        }
+    }
+    logos.push(...teamEntries);
     for (const unit of uploads?.children ?? []) {
         if (!unit.visible || unit.width <= 0 || unit.height <= 0)
             continue;
@@ -659,7 +740,7 @@ async function loadLogos() {
         logoEntries.set(entry.key, entry);
         if (!entry.format)
             continue;
-        const otherFormat = logos.filter((logo) => logo.format && logo.format !== entry.format && !logo.variantOf);
+        const otherFormat = logos.filter((logo) => logo.format && logo.format !== entry.format && !logo.variantOf && !logo.hiddenFromPicker);
         entry.alternateKey = (otherFormat.find((logo) => logo.name === entry.name)
             ?? otherFormat.find((logo) => baseName(logo.name) === baseName(entry.name)))?.key;
     }
@@ -683,10 +764,12 @@ async function logoFromUpload(file) {
 function logoActionStatus(text, error = false) {
     figma.ui.postMessage({ type: 'status', text, error });
 }
-async function uploadLogos(files, unreadable) {
+async function uploadLogos(files, unreadable, format) {
     const teamUpload = Boolean(SHARED_LIBRARY_ORIGIN);
     if (teamUpload && !sharedKey)
         throw new Error('Connect to the team logo library to upload logos.');
+    if (teamUpload && !canUploadShared[format])
+        throw new Error('You do not have permission to upload to this Drive folder.');
     let uploads = teamUpload ? null : await findUploads();
     let firstKey;
     let count = 0;
@@ -705,12 +788,13 @@ async function uploadLogos(files, unreadable) {
                 const png = await node.exportAsync({
                     format: 'PNG', constraint: { type: node.width > node.height ? 'WIDTH' : 'HEIGHT', value: 256 },
                 });
-                const result = await sharedRequest('', {
+                const name = node.name;
+                node.remove();
+                const result = await libraryRequest('/logos', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ name: node.name, png: figma.base64Encode(png) }),
+                    body: JSON.stringify({ name, png: figma.base64Encode(png), format }),
                 });
                 firstKey ?? (firstKey = 'shared:' + result.id);
-                node.remove();
             }
             else {
                 const scale = Math.min(1, 160 / Math.max(node.width, node.height));
@@ -733,7 +817,7 @@ async function uploadLogos(files, unreadable) {
     }
     if (count) {
         if (teamUpload)
-            sharedLogos = await readSharedLogos();
+            applySharedLibrary(await readSharedLogos());
         await sendLogos(firstKey);
     }
     if (failed.length) {
@@ -750,9 +834,21 @@ async function deleteLogo(key) {
     if (!entry)
         throw new Error('This logo is no longer available.');
     if (entry.shared) {
-        const id = key.slice('shared:'.length);
-        await sharedRequest('/' + encodeURIComponent(id), { method: 'DELETE' });
-        sharedLogos = sharedLogos.filter((logo) => logo.id !== id);
+        if (!entry.canDelete)
+            throw new Error('You do not have permission to delete this logo in Drive.');
+        const variant = logoVariants.get(key);
+        try {
+            for (const k of variant ? [variant.light, variant.dark] : [key]) {
+                const id = k.slice('shared:'.length);
+                await libraryRequest('/logos/' + encodeURIComponent(id), { method: 'DELETE' });
+                sharedLogos = sharedLogos.filter(logo => logo.id !== id);
+            }
+        }
+        finally {
+            await sendLogos();
+        }
+        logoActionStatus('Moved the logo to Google Drive trash');
+        return;
     }
     else if (discoveredSignatures.has(key)) {
         const removed = removedSignatures();
@@ -772,7 +868,7 @@ async function deleteLogo(key) {
         node.remove();
     }
     await sendLogos();
-    logoActionStatus(entry.shared ? 'Deleted logo from the team library' : 'Deleted logo from the picker');
+    logoActionStatus('Deleted logo from the picker');
 }
 // ---------- Card building ----------
 function solid(c, opacity = 1) {
@@ -794,7 +890,9 @@ function makeText(chars, font, size, lh, color, name) {
 }
 // light cards get the light artwork and dark cards the dark artwork, when the file has both
 function logoForFormat(key, format) {
-    const entry = logoEntries.get(key ?? '');
+    let entry = logoEntries.get(key ?? '');
+    if (entry?.sharedReplacement)
+        entry = logoEntries.get(entry.sharedReplacement) ?? entry;
     if (!entry?.format || entry.format === format)
         return entry;
     return entry.alternateKey ? logoEntries.get(entry.alternateKey) : undefined;
@@ -1140,6 +1238,10 @@ async function handleMessage(msg) {
                 sendSharedStatus();
                 await sendLogos();
                 sendSelection();
+                if (sharedKey) {
+                    const session = await libraryRequest('/auth/session');
+                    sharedEmail = session.email;
+                }
                 await refreshSharedLogos();
                 break;
             case 'refresh-logos':
@@ -1153,13 +1255,16 @@ async function handleMessage(msg) {
                 await sendLogos();
                 break;
             case 'upload-logos':
-                await uploadLogos(msg.files, msg.unreadable);
+                await uploadLogos(msg.files, msg.unreadable, msg.format);
                 break;
             case 'delete-logo':
                 await deleteLogo(msg.key);
                 break;
             case 'connect-shared-library':
-                await connectSharedLibrary(msg.accessKey);
+                await beginGoogleSignIn();
+                break;
+            case 'poll-shared-sign-in':
+                await pollGoogleSignIn();
                 break;
             case 'disconnect-shared-library':
                 await disconnectSharedLibrary();
@@ -1179,6 +1284,8 @@ async function handleMessage(msg) {
         figma.ui.postMessage({ type: 'status', text: 'Error: ' + (e instanceof Error ? e.message : String(e)), error: true });
     }
     finally {
+        if (msg.type === 'poll-shared-sign-in')
+            figma.ui.postMessage({ type: 'sign-in-poll-done' });
         if (msg.type === 'upload-logos' || msg.type === 'delete-logo' ||
             msg.type === 'connect-shared-library' || msg.type === 'disconnect-shared-library') {
             figma.ui.postMessage({ type: 'logo-action-done' });
