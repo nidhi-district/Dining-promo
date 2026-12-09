@@ -1,0 +1,19 @@
+# Render Blueprint for the Dining Promo Drive logo service.
+# Sessions live in memory, so keep a single instance. On the free plan the
+# service sleeps when idle; teammates then wait for it to wake and sign in again.
+services:
+  - type: web
+    name: dining-promo-library
+    runtime: node
+    plan: free
+    numInstances: 1
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DINING_GOOGLE_CLIENT_ID
+        sync: false
+      - key: DINING_GOOGLE_CLIENT_SECRET
+        sync: false

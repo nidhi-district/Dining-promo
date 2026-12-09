@@ -252,23 +252,35 @@ let sharedEmail = '';
 let googleTicket = '';
 let sharedLogos: SharedLogo[] = [];
 let sharedReady = false;
+let sharedError = '';
 let canUploadShared = { rail: false, crystal: false };
 
 function sendSharedStatus() {
   figma.ui.postMessage({
     type: 'shared-library', configured: Boolean(SHARED_LIBRARY_ORIGIN), connected: Boolean(sharedKey),
     signingIn: Boolean(googleTicket), email: sharedEmail, canUpload: canUploadShared,
+    ready: sharedReady, error: sharedError,
   });
 }
 
 async function libraryRequest(path: string, options: FetchOptions = {}, accessKey = sharedKey) {
   if (!SHARED_LIBRARY_ORIGIN) throw new Error('The Google Drive library has not been configured.');
   const url = SHARED_LIBRARY_ORIGIN + path;
-  const response = await fetch(url, {
-    ...options, redirect: 'error',
-    headers: accessKey ? { ...options.headers, Authorization: 'Bearer ' + accessKey } : options.headers,
-  });
-  const payload = await response.json();
+  let response: FetchResponse;
+  try {
+    response = await fetch(url, {
+      ...options, redirect: 'error',
+      headers: accessKey ? { ...options.headers, Authorization: 'Bearer ' + accessKey } : options.headers,
+    });
+  } catch {
+    throw new Error('Dining Promo could not reach the team Drive service.');
+  }
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error('The team Drive service returned an unexpected response. Check the deployed address.');
+  }
   if (response.ok) return payload;
   if (response.status === 401 && accessKey && accessKey === sharedKey) {
     await forgetSharedSession();
@@ -285,6 +297,7 @@ function applySharedLibrary(result: SharedLibrary) {
   sharedLogos = result.logos;
   canUploadShared = result.canUpload;
   sharedReady = true;
+  sharedError = '';
   sendSharedStatus();
 }
 
@@ -300,6 +313,9 @@ async function refreshSharedLogos() {
   if (changed) {
     applySharedLibrary(result);
     await sendLogos();
+  } else if (sharedError) {
+    sharedError = '';
+    sendSharedStatus();
   }
 }
 
@@ -308,6 +324,7 @@ async function beginGoogleSignIn() {
   if (!start.url.startsWith(SHARED_LIBRARY_ORIGIN + '/auth/browser?state=')) throw new Error('Invalid Google sign-in address.');
   figma.openExternal(start.url);
   googleTicket = start.ticket;
+  sharedError = '';
   sendSharedStatus();
 }
 
@@ -339,6 +356,7 @@ async function forgetSharedSession() {
   googleTicket = '';
   sharedLogos = [];
   sharedReady = false;
+  sharedError = '';
   canUploadShared = { rail: false, crystal: false };
   sendSharedStatus();
 }
@@ -1300,7 +1318,13 @@ async function handleMessage(msg: UIMsg) {
         break;
     }
   } catch (e) {
-    figma.ui.postMessage({ type: 'status', text: 'Error: ' + (e instanceof Error ? e.message : String(e)), error: true });
+    const message = e instanceof Error ? e.message : String(e);
+    if (SHARED_LIBRARY_ORIGIN && (msg.type === 'init' || msg.type === 'refresh-shared-library' ||
+      msg.type === 'connect-shared-library' || msg.type === 'poll-shared-sign-in')) {
+      sharedError = message;
+      sendSharedStatus();
+    }
+    figma.ui.postMessage({ type: 'status', text: message, error: true });
   } finally {
     if (msg.type === 'poll-shared-sign-in') figma.ui.postMessage({ type: 'sign-in-poll-done' });
     if (msg.type === 'upload-logos' || msg.type === 'delete-logo' ||
