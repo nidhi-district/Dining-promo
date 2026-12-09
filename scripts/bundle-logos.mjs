@@ -1,7 +1,7 @@
 // Bundles the team logos into the plugin.
 // Usage: npm run bundle:logos -- <downloaded Drive folder or .zip>
 // The folder needs "Bank Rail" and "Crystal" subfolders (either may be missing).
-// File names ending in "Dark", "DM" or "White" (e.g. "HDFC - Dark.png") are the dark-card versions.
+// Name files "<Bank> - Light.png" / "<Bank> - Dark.png" ("- Dark - 2" for an extra version); no suffix means light.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -76,12 +76,13 @@ try {
   rmSync(work, { recursive: true, force: true });
 }
 
+// "HSBC - Dark - 2" -> HSBC (alt 2), dark; "Visa - Light" -> Visa, light; "CRED" -> CRED, light
 function parseName(raw) {
-  let name = raw.replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
-  const marker = /[\s(-]*\b(dark|dm|white|light|lm)\b[\s)]*$/i.exec(name);
-  const dark = Boolean(marker && /^(dark|dm|white)$/i.test(marker[1]));
-  if (marker) name = name.slice(0, marker.index).replace(/[\s-]+$/, '');
-  return { name: name || raw, dark };
+  const name = raw.replace(/_+/g, ' ').replace(/\s+/g, ' ').trim();
+  const marker = /\s*-\s*(light|dark|lm|dm|white)(?:\s*-\s*(\d+))?$/i.exec(name);
+  if (!marker) return { name, dark: false };
+  const base = name.slice(0, marker.index).trim() || name;
+  return { name: base + (marker[2] ? ' (alt ' + marker[2] + ')' : ''), dark: /^(dark|dm|white)$/i.test(marker[1]) };
 }
 
 function slug(text) {
