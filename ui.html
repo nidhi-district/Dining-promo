@@ -1,136 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dining Promo</title>
 <style>
   :root {
-    --bg: var(--figma-color-bg, #fff);
-    --bg2: var(--figma-color-bg-secondary, #f5f5f5);
-    --fg: var(--figma-color-text, #1e1e1e);
-    --fg2: var(--figma-color-text-secondary, #6b6b6b);
-    --border: var(--figma-color-border, #e6e6e6);
-    --brand: var(--figma-color-bg-brand, #0d99ff);
-    --brand-fg: var(--figma-color-text-onbrand, #fff);
-    --danger: var(--figma-color-text-danger, #d0302f);
-    --sel: var(--figma-color-bg-selected, #e5f4ff);
+    color-scheme: only light;
+    --bg: #f8f7fb;
+    --surface: #fff;
+    --inset: #f5f3f8;
+    --border: #e7e2ee;
+    --fg: #211b2e;
+    --muted: #655d72;
+    --accent: #6536e8;
+    --accent-ink: #5830be;
+    --accent-soft: #eee8ff;
+    --preview: #eee8fb;
+    --preview-dot: #c9b9e6;
+    --danger: #a72b43;
+    --danger-soft: #fcecf0;
+    --shade: rgb(30 18 52 / 32%);
+    --card-shadow: 0 6px 16px rgb(49 25 90 / 12%);
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 11px/1.4 Inter, system-ui, -apple-system, sans-serif; color: var(--fg); background: var(--bg); }
-  .wrap { padding: 12px; display: flex; flex-direction: column; gap: 12px; padding-bottom: 76px; }
-  h3 { margin: 0; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; }
-  h3 small { font-weight: 400; color: var(--fg2); }
-  .section { display: flex; flex-direction: column; gap: 6px; }
-  label.f { display: flex; flex-direction: column; gap: 4px; color: var(--fg2); }
-  input[type=text], textarea, select {
-    width: 100%; font: inherit; color: var(--fg); background: var(--bg);
-    border: 1px solid var(--border); border-radius: 5px; padding: 6px 8px; outline: none; resize: none;
-  }
-  input[type=text]:focus, textarea:focus, select:focus { border-color: var(--brand); }
-  .row { display: flex; gap: 8px; }
-  .row > * { flex: 1; }
-  .linkbtn { background: none; border: 0; color: var(--brand); font: inherit; cursor: pointer; padding: 0; }
-  .logos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; max-height: 176px; overflow-y: auto;
-           padding: 2px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg2); }
-  .logo { height: 48px; border-radius: 5px; border: 1.5px solid transparent; background: #fff; cursor: pointer;
-          display: flex; align-items: center; justify-content: center; padding: 4px; position: relative; }
-  .logo.dark { background: #131316; }
-  .logo .tag { position: absolute; top: 2px; right: 3px; font-size: 8px; font-weight: 600; color: #8a8a92; letter-spacing: .3px; }
-  .header { display: flex; align-items: center; gap: 10px; }
-  .header svg { flex: 0 0 32px; border-radius: 8px; }
-  .header b { font-size: 13px; display: block; }
-  .header span { color: var(--fg2); }
-  .logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
-  .logo.on { border-color: var(--brand); box-shadow: 0 0 0 2px var(--sel); }
-  .logo.none { color: var(--fg2); font-size: 10px; }
-  .empty { grid-column: 1 / -1; padding: 16px; text-align: center; color: var(--fg2); }
-  .seg { display: flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
-  .seg button { flex: 1; border: 0; background: var(--bg); color: var(--fg); font: inherit; padding: 6px 0; cursor: pointer; }
-  .seg button + button { border-left: 1px solid var(--border); }
-  .seg button.on { background: var(--sel); font-weight: 600; }
-  .check { display: flex; align-items: center; gap: 6px; color: var(--fg2); cursor: pointer; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.4 Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+  button, input, select, textarea { font: inherit; }
+  button { color: inherit; cursor: pointer; }
+  button:disabled { opacity: .48; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: 21px; line-height: 1.2; letter-spacing: -.55px; }
+  h2 { font-size: 16px; line-height: 1.25; letter-spacing: -.24px; }
 
-  /* live preview — mirrors the Figma card spec */
-  .preview { display: flex; gap: 16px; justify-content: center; padding: 14px; border-radius: 8px;
-             background: repeating-conic-gradient(var(--bg2) 0 25%, var(--bg) 0 50%) 0 0/16px 16px;
-             border: 1px solid var(--border); }
-  .card { width: 120px; height: 136px; overflow: hidden; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 12px;
-          font-family: 'Be Vietnam Pro', Inter, system-ui, sans-serif; }
-  .card.light { background: #fff; box-shadow: inset 0 0 0 1px rgba(0,0,0,.24); }
-  .card.dark { background: #131316; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
-  .card .lbl { font-size: 12px; line-height: 16px; font-weight: 500; color: #77777e; white-space: pre-wrap; word-break: break-word; }
+  .app { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100%; }
+  .scroll { overflow-y: auto; }
+  .wrap { max-width: 640px; margin: 0 auto; display: grid; gap: 16px; padding: 20px; }
+  .header { display: flex; align-items: center; gap: 11px; }
+  .app-icon { display: block; width: 42px; height: 42px; flex: none; }
+  .subtitle { color: var(--muted); font-size: 12px; margin-top: 3px; }
+  .selbadge { color: var(--accent-ink); font-weight: 650; }
+
+  .preview-section { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; overflow: hidden; }
+  .preview-head { padding: 11px 13px 11px 15px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .seg { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 11px; background: var(--inset); }
+  .seg button { min-width: 52px; min-height: 34px; border: 1px solid transparent; border-radius: 8px; padding: 3px 8px; background: transparent; color: var(--muted); font-weight: 600; font-size: 12px; }
+  .seg button.on { color: var(--accent-ink); border-color: var(--border); background: var(--surface); }
+  .preview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(248px, 100%), 1fr)); gap: 14px; padding: 12px 12px 14px; border-top: 1px solid var(--border);
+    background: radial-gradient(circle, var(--preview-dot) .8px, transparent .9px) 0 0 / 14px 14px var(--preview); }
+  .preview[data-format="crystal"] { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
+  .preview-group { display: grid; justify-items: center; gap: 7px; min-width: 0; }
+  .preview-group h3 { margin: 0; font-size: 12px; line-height: 1.4; }
+  .preview-variants { display: grid; grid-auto-flow: column; gap: 8px; min-width: 0; }
+  .preview[data-format="crystal"] .preview-variants { grid-auto-flow: row; width: 100%; }
+  .preview-loading { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 48px 0; }
+  .preview-sample { display: grid; justify-items: center; gap: 7px; margin: 0; }
+  .preview-sample figcaption { color: var(--muted); font-size: 11px; font-weight: 650; }
+
+  /* Preview artwork matches the generated Figma cards. */
+  .card { position: relative; max-width: 100%; overflow: hidden; border-radius: 16px; background: var(--card-bg);
+    box-shadow: inset 0 0 0 1px var(--card-stroke), 0 3px 0 var(--card-bottom-shadow), var(--card-shadow);
+    font-family: 'Be Vietnam Pro', Inter, system-ui, sans-serif; }
+  .card.rail.district { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+  .card.zomato { font-family: 'Our Lexend', Lexend, Inter, system-ui, sans-serif; }
+  .card .lbl { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--card-label); white-space: pre-wrap; word-break: break-word; }
   .card .lbl.up { text-transform: uppercase; }
   .card .lg { display: flex; align-items: center; }
-  .card .lg img { display: block; max-width: 96px; object-fit: contain; }
-  .card .hd { font-size: 14px; line-height: 18px; font-weight: 600; }
-  .card .sb { font-size: 11px; line-height: 14px; font-weight: 500; }
-  .card.light .hd { color: #131316; } .card.light .sb { color: #545459; }
-  .card.dark .hd { color: #f7f7f7; }  .card.dark .sb { color: #a5a5ac; }
-  .card.hidden { display: none; }
+  .card .lg img { display: block; object-fit: contain; }
+  .card .hd { font-size: 14px; line-height: 18px; font-weight: 600; color: var(--card-headline); }
+  .card .sb { font-size: 11px; line-height: 14px; font-weight: 500; color: var(--card-sub); }
+  .card.rail.zomato .lbl, .card.rail.zomato .lg, .card.rail.zomato .offer { position: absolute; left: 12px; right: 12px; }
+  .card.rail.zomato .lbl { top: 12px; line-height: 14px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .card.rail.zomato.dark .lbl { font-weight: 600; }
+  .card.rail.zomato .lg { top: 55px; height: 24px; }
+  .card.rail.zomato.dark .lg { top: 51px; }
+  .card.rail.zomato .offer { top: 92px; }
+  .card.rail.zomato.dark .offer { top: 88px; }
+  .card.rail.zomato .sb { font-weight: 300; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card.rail.zomato .hd, .card.crystal .hd { line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card.zomato .hd, .card.crystal.zomato .sb { font-weight: 400; }
+  .card.crystal .lg { position: absolute; inset: 0 auto 0 0; width: 60px; justify-content: center; }
+  .card.crystal .offer { position: absolute; left: 12px; right: 15px; top: 16px; }
+  .card.crystal .lg + .offer { left: 60px; }
+  .card.crystal.headline-only .offer { top: 50%; transform: translateY(-50%); }
+  .card.crystal .sb { margin-top: 4px; font-size: 12px; line-height: 16px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .card.crystal.long-subline .offer { top: 12px; }
 
-  .footer { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: 1px solid var(--border);
-            padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
-  .footer .row button { height: 32px; border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer; }
-  .primary { background: var(--brand); color: var(--brand-fg); border: 0; }
-  .secondary { background: var(--bg); color: var(--fg); border: 1px solid var(--border); }
-  button:disabled { opacity: .4; cursor: default; }
-  #status { min-height: 14px; color: var(--fg2); text-align: center; }
-  #status.err { color: var(--danger); }
-  .selbadge { background: var(--sel); border-radius: 6px; padding: 6px 8px; display: none; }
+  .logo-entry { display: flex; align-items: center; gap: 12px; text-align: left; width: 100%; min-height: 65px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+  .logo-entry:hover { border-color: var(--accent); }
+  .logo-entry-copy { display: grid; gap: 2px; min-width: 0; flex: 1; }
+  .logo-entry-copy strong { font-size: 13px; }
+  .logo-entry-copy span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mini-logo { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; background: var(--accent-soft); color: var(--accent-ink); border-radius: 10px; width: 56px; height: 40px; padding: 6px; }
+  .mini-logo.has-logo { background: #fff; border: 1px solid var(--border); }
+  .mini-logo.dark { background: #131316; }
+  .mini-logo > * { grid-area: 1 / 1; }
+  .mini-logo img { display: block; max-width: 100%; max-height: 100%; }
+  .chevron { color: var(--muted); flex: none; }
+
+  .fields { display: grid; gap: 12px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; }
+  .fields h2 { padding-bottom: 1px; }
+  .field { min-width: 0; display: grid; gap: 5px; font-size: 12px; font-weight: 650; }
+  .field label { align-self: center; }
+  .field-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; }
+  .preset { display: block; justify-self: end; min-width: 0; width: min(100%, 188px); }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  input, textarea, select { color: var(--fg); width: 100%; min-width: 0; background: var(--inset); border: 1px solid var(--border); border-radius: 9px; }
+  input, textarea { font-size: 13px; font-weight: 500; padding: 8px 10px; }
+  input { min-height: 39px; }
+  textarea { min-height: 52px; resize: vertical; line-height: 1.35; }
+  input::placeholder, textarea::placeholder { color: var(--muted); }
+  select { min-height: 34px; padding: 4px 22px 4px 8px; font-size: 11px; font-weight: 600; color: var(--muted); }
+
+  .footer { background: var(--surface); border-top: 1px solid var(--border); }
+  .footer-inner { display: grid; gap: 7px; max-width: 640px; margin: 0 auto; padding: 11px 20px 13px; }
+  .actions { display: flex; gap: 8px; align-items: center; }
+  .footer .actions > button { flex: 1; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 7px 12px; min-height: 41px; border: 1px solid transparent; border-radius: 11px; font-weight: 700; }
+  .primary { background: var(--accent); color: #fff; }
+  .primary:not(:disabled):hover { filter: brightness(.94); }
+  .secondary { background: var(--accent-soft); color: var(--accent-ink); }
+  .quiet { background: var(--inset); border-color: var(--border); }
+  .danger { color: var(--danger); background: var(--danger-soft); }
+  .status { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+  .status:empty { display: none; }
+  .status.err { color: var(--danger); }
+  .footer .status { text-align: center; }
+
+  .sheet { inset: auto 0 0; margin: 0 auto; width: min(100%, 620px); max-width: 100%; max-height: calc(100% - 22px); padding: 0; overflow: hidden;
+    background: var(--surface); color: var(--fg); border: 1px solid var(--border); border-bottom: 0; border-radius: 24px 24px 0 0; }
+  .sheet[open] { display: grid; grid-template-rows: auto minmax(100px, 1fr) auto; }
+  .sheet::backdrop { background: var(--shade); }
+  .sheet-head { display: grid; gap: 11px; padding: 16px 18px 12px; border-bottom: 1px solid var(--border); }
+  .sheet-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .sheet-title h2 { font-size: 19px; }
+  .sheet-toolbar { display: flex; gap: 7px; }
+  .search-box { position: relative; flex: 1; min-width: 0; }
+  .search-box svg { position: absolute; top: 12px; left: 10px; color: var(--muted); pointer-events: none; }
+  .search-box input { padding-left: 34px; height: 41px; }
+  .sheet-toolbar .btn { flex: none; }
+  .library-sharing { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .library-sharing p { color: var(--muted); font-size: 12px; }
+  .library-connect { display: flex; gap: 8px; align-items: center; }
+  .library-connect input { flex: 1; }
+  .logos { display: grid; grid-template-columns: repeat(auto-fill, minmax(89px, 1fr)); gap: 7px; align-content: start; min-height: 110px;
+    max-height: min(49vh, 425px); overflow: auto; padding: 12px 18px; background: var(--bg); }
+  .logo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; padding: 4px;
+    border-radius: 10px; border: 1px solid var(--border); background: var(--surface); text-align: left; }
+  .logo.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--accent-soft); }
+  .logo:hover { border-color: var(--accent); }
+  .logo-art { background: #fff; height: 45px; border-radius: 6px; padding: 6px; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; }
+  .logo.dark .logo-art { background: #131316; }
+  .logo.none .logo-art { background: var(--inset); color: var(--muted); }
+  .logo img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+  .logo-label { display: flex; gap: 2px; align-items: center; padding: 0 3px 2px; }
+  .logo-name { min-width: 0; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; font-weight: 650; }
+  .tag { color: var(--muted); font-size: 8px; font-weight: 700; }
+  .empty { grid-column: 1 / -1; padding: 17px 5px; text-align: center; color: var(--muted); }
+  .sheet-footer { display: grid; gap: 9px; padding: 11px 18px 15px; border-top: 1px solid var(--border); }
+  .sheet-actions { justify-content: space-between; }
+  .current-selection { color: var(--muted); font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .delete-confirm { padding: 10px; border-radius: 12px; background: var(--danger-soft); }
+  .delete-confirm p { margin-bottom: 8px; }
+  .delete-confirm .danger { background: var(--surface); }
+
+  @media (max-width: 360px) {
+    .wrap { padding: 14px 12px 18px; gap: 12px; }
+    .footer-inner { padding-inline: 12px; }
+    .sheet-head, .sheet-footer, .logos { padding-inline: 12px; }
+    .logo-label { padding-inline: 1px; }
+    .preset { width: min(100%, 160px); }
+  }
 </style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="image-icon" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="9.5" r="1"/><path d="m4 16 4-3 3 2 4-4 5 4"/></symbol>
+  <symbol id="search-icon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/></symbol>
+  <symbol id="plus-icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="chevron-icon" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+</svg>
+<div class="app">
+  <div class="scroll">
+    <main class="wrap">
+      <header class="header">
+        <svg class="app-icon" viewBox="0 0 128 128" aria-hidden="true">
+          <rect width="128" height="128" rx="28" fill="#131316"/>
+          <path d="M26 38a8 8 0 0 1 8-8h60a8 8 0 0 1 8 8v12a14 14 0 0 0 0 28v12a8 8 0 0 1-8 8H34a8 8 0 0 1-8-8V78a14 14 0 0 0 0-28z" fill="#7c4dff"/>
+          <path d="M50 79l28-30" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+          <circle cx="52" cy="52" r="7" fill="#fff"/><circle cx="76" cy="76" r="7" fill="#fff"/>
+        </svg>
+        <div>
+          <h1>Dining Promo</h1>
+          <p class="subtitle" id="appDescription">Promo cards for District and Zomato</p>
+          <p class="subtitle selbadge" id="selbadge" hidden></p>
+        </div>
+      </header>
 
-<div class="wrap">
-  <div class="header">
-    <svg width="32" height="32" viewBox="0 0 128 128" aria-hidden="true">
-      <rect width="128" height="128" rx="28" fill="#131316"/>
-      <path d="M26 38a8 8 0 0 1 8-8h60a8 8 0 0 1 8 8v12a14 14 0 0 0 0 28v12a8 8 0 0 1-8 8H34a8 8 0 0 1-8-8V78a14 14 0 0 0 0-28z" fill="#7c4dff"/>
-      <path d="M50 79l28-30" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
-      <circle cx="52" cy="52" r="7" fill="#fff"/><circle cx="76" cy="76" r="7" fill="#fff"/>
-    </svg>
-    <div><b>Dining Promo</b><span>Bank offer cards for the District rail</span></div>
-  </div>
-  <div class="selbadge" id="selbadge"></div>
+      <section class="preview-section" aria-labelledby="previewTitle">
+        <div class="preview-head">
+          <h2 id="previewTitle">Preview</h2>
+          <div class="seg" id="format" role="group" aria-label="Card layout">
+            <button type="button" data-v="rail" aria-pressed="true" class="on">Bank Rail</button>
+            <button type="button" data-v="crystal" aria-pressed="false">Crystal</button>
+          </div>
+        </div>
+        <div class="preview" id="preview"></div>
+      </section>
 
-  <div class="section">
-    <h3>Logo</h3>
-    <input type="text" id="search" placeholder="Search logos (HDFC, Kotak, Amex…)">
-    <div class="logos" id="logos"><div class="empty">Loading logos…</div></div>
-  </div>
+      <button class="logo-entry" id="openLibrary" type="button" aria-haspopup="dialog">
+        <span class="mini-logo" id="miniLogo">
+          <svg width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#image-icon"/></svg>
+          <img id="miniLogoImg" alt="" hidden>
+        </span>
+        <span class="logo-entry-copy"><strong>Logo</strong><span id="logoSummary">Loading library…</span></span>
+        <svg class="chevron" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#chevron-icon"/></svg>
+      </button>
 
-  <div class="section">
-    <label class="f">Top label
-      <select id="labelPreset"></select>
-    </label>
-    <textarea id="label" rows="2" placeholder="Type your own label (Enter for a new line)">GOOGLE
+      <section class="fields" aria-labelledby="copyTitle">
+        <h2 id="copyTitle">Card copy</h2>
+        <div class="field" id="railLabel">
+          <div class="field-head">
+            <label for="label">Top label</label>
+            <select class="preset" id="labelPreset" aria-label="Top label preset"></select>
+          </div>
+          <textarea id="label" rows="2" placeholder="Type a label">GOOGLE
 PAY</textarea>
+        </div>
+        <div class="field">
+          <div class="field-head">
+            <span>Offer</span>
+            <select class="preset" id="offerPreset" aria-label="Offer preset"></select>
+          </div>
+          <div class="field-row">
+            <label class="field">Headline <input type="text" id="headline" value="FLAT ₹150" placeholder="e.g. FLAT ₹150"></label>
+            <label class="field">Sub-line <input type="text" id="subline" value="OFF via UPI" placeholder="e.g. OFF via UPI"></label>
+          </div>
+        </div>
+      </section>
+    </main>
   </div>
-
-  <div class="section">
-    <label class="f">Offer
-      <select id="offerPreset"></select>
-    </label>
-    <div class="row">
-      <label class="f">Headline <input type="text" id="headline" value="FLAT ₹150" placeholder="e.g. FLAT ₹150"></label>
-      <label class="f">Sub-line <input type="text" id="subline" value="OFF via UPI" placeholder="e.g. OFF via UPI"></label>
-    </div>
-  </div>
-
-  <div class="section">
-    <label class="f">Mode
-      <div class="seg" id="theme">
-        <button data-v="light">Light</button><button data-v="dark">Dark</button><button data-v="both" class="on">Both</button>
+  <footer class="footer">
+    <div class="footer-inner">
+      <div id="status" class="status" role="status"></div>
+      <div class="actions">
+        <button class="btn secondary" id="update" hidden>Update selected</button>
+        <button class="btn primary" id="create" disabled>Create 4 cards</button>
       </div>
-    </label>
-  </div>
-
-  <div class="section">
-    <h3>Preview</h3>
-    <div class="preview" id="preview"></div>
-  </div>
+    </div>
+  </footer>
 </div>
 
-<div class="footer">
-  <div class="row">
-    <button class="secondary" id="update" hidden>Update selected</button>
-    <button class="primary" id="create">Create</button>
+<dialog class="sheet" id="library" aria-labelledby="libraryTitle">
+  <div class="sheet-head">
+    <div class="sheet-title">
+      <h2 id="libraryTitle">Logo library</h2>
+      <button class="btn secondary" id="doneLibrary" type="button">Done</button>
+    </div>
+    <div class="sheet-toolbar">
+      <div class="search-box">
+        <svg width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><use href="#search-icon"/></svg>
+        <input type="search" id="search" aria-label="Search logos" placeholder="Search logos" autofocus>
+      </div>
+      <button class="btn quiet" id="uploadLogos" disabled>
+        <svg width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><use href="#plus-icon"/></svg>
+        Upload logos
+      </button>
+      <input type="file" id="logoFiles" accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml" multiple hidden>
+    </div>
+    <div class="library-sharing">
+      <p id="libraryScope">Uploads are saved in this file.</p>
+      <button class="btn secondary" id="teamLibrary" type="button" hidden>Connect</button>
+    </div>
+    <form class="library-connect" id="teamConnect" hidden>
+      <input id="teamKey" type="password" placeholder="Team library access key" aria-label="Team library access key" autocomplete="off" required>
+      <button class="btn primary" type="submit">Connect</button>
+    </form>
   </div>
-  <div id="status"></div>
-</div>
+  <div class="logos" id="logos" aria-label="Available logos"><div class="empty">Loading logos…</div></div>
+  <div class="sheet-footer">
+    <div class="actions sheet-actions">
+      <span class="current-selection" id="librarySelection">No logo selected</span>
+      <button class="btn danger" id="deleteLogo" disabled>Delete selected logo</button>
+    </div>
+    <div class="delete-confirm" id="deleteConfirm" hidden>
+      <p id="deletePrompt"></p>
+      <div class="actions">
+        <button class="btn quiet" id="cancelDelete">Cancel</button>
+        <button class="btn danger" id="confirmDelete" aria-describedby="deletePrompt">Delete logo</button>
+      </div>
+    </div>
+    <div id="libraryStatus" class="status" role="status"></div>
+  </div>
+</dialog>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -162,9 +326,16 @@ const OFFER_PRESETS = [
 ];
 
 const state = {
-  logos: [],          // {key, name, aspect, url}
+  logos: [],
+  logosReady: false,
+  logoAction: false,
+  sharedConfigured: false,
+  sharedConnected: false,
   logoKey: null,
-  theme: 'both',
+  editingLogoKey: null,
+  editingArtwork: {},
+  format: 'rail',
+  formats: new Map(),
   logoHeight: 24,
   selCount: 0,
 };
@@ -182,14 +353,24 @@ function fillSelect(sel, items) {
   });
 }
 function darkTwin(l) { return state.logos.find((x) => x.variantOf === l.key) || null; }
+function logoForFormat(key, format = state.format) {
+  const logo = state.logos.find((l) => l.key === key);
+  if (!logo?.format || logo.format === format) return logo;
+  return state.logos.find((l) => l.key === logo.alternateKey);
+}
 // the artwork a card of this theme will get (light cards: light version, dark cards: dark version)
 function logoForTheme(key, theme) {
-  const l = state.logos.find((x) => x.key === key);
-  if (!l) return null;
+  const l = logoForFormat(key);
+  if (!l) {
+    return key && key === state.editingLogoKey
+      ? state.editingArtwork[theme] || state.editingArtwork.light || state.editingArtwork.dark
+      : null;
+  }
   if (theme === 'dark') return darkTwin(l) || l;
   return l.variantOf ? state.logos.find((x) => x.key === l.variantOf) || l : l;
 }
-function currentLogo() { return state.logos.find((l) => l.key === state.logoKey) || null; }
+function currentLogo() { return logoForFormat(state.logoKey) || null; }
+function availableLogos() { return state.logos.filter((l) => !l.format || l.format === state.format); }
 
 // Top-label dropdown: every label, with the selected bank's own labels listed first.
 // Option values are the label text itself.
@@ -213,7 +394,20 @@ function buildLabelSelect() {
   sel.appendChild(g2);
   syncPresets();
 }
-fillSelect($('offerPreset'), OFFER_PRESETS.map(([h, s]) => h + ' · ' + s));
+
+function setFormat(format) {
+  state.format = format === 'crystal' ? 'crystal' : 'rail';
+  const crystal = state.format === 'crystal';
+  $('railLabel').hidden = crystal;
+  $('libraryTitle').textContent = crystal ? 'Crystal logo library' : 'Logo library';
+  $('subline').placeholder = crystal ? 'e.g. using Flex credit card' : 'e.g. OFF via UPI';
+  for (const button of $('format').children) {
+    const active = button.dataset.v === state.format;
+    button.classList.toggle('on', active);
+    button.setAttribute('aria-pressed', String(active));
+  }
+  fillSelect($('offerPreset'), OFFER_PRESETS.map(([h, s]) => crystal ? h + ' ' + s : h + ' · ' + s));
+}
 
 $('labelPreset').addEventListener('change', (e) => {
   if (e.target.value === 'custom') { $('label').focus(); return; }
@@ -223,7 +417,12 @@ $('labelPreset').addEventListener('change', (e) => {
 $('offerPreset').addEventListener('change', (e) => {
   if (e.target.value === 'custom') { $('headline').focus(); return; }
   const [h, s] = OFFER_PRESETS[+e.target.value];
-  $('headline').value = h; $('subline').value = s;
+  if (state.format === 'crystal') {
+    $('headline').value = h + ' ' + s;
+  } else {
+    $('headline').value = h;
+    $('subline').value = s;
+  }
   render();
 });
 
@@ -233,7 +432,7 @@ function syncPresets() {
   const has = [...$('labelPreset').options].some((o) => o.value === cur);
   $('labelPreset').value = has ? cur : 'custom';
   const h = $('headline').value.trim(), s = $('subline').value.trim();
-  const oi = OFFER_PRESETS.findIndex(([ph, ps]) => ph === h && ps === s);
+  const oi = OFFER_PRESETS.findIndex(([ph, ps]) => state.format === 'crystal' ? ph + ' ' + ps === h : ph === h && ps === s);
   $('offerPreset').value = oi >= 0 ? String(oi) : 'custom';
 }
 
@@ -241,39 +440,184 @@ function syncPresets() {
 function renderLogos() {
   const q = $('search').value.trim().toLowerCase();
   const box = $('logos');
+  const scrollTop = box.scrollTop;
   box.innerHTML = '';
-  const dark = false;
+  const selected = currentLogo();
+  $('uploadLogos').disabled = !state.logosReady || state.logoAction || (state.sharedConfigured && !state.sharedConnected);
+  $('teamLibrary').disabled = state.logoAction;
+  $('teamConnect').querySelector('button').disabled = state.logoAction;
+  $('deleteLogo').disabled = state.logoAction || !selected;
+  $('update').disabled = state.logoAction;
+  $('create').disabled = state.logoAction || !state.formats.has(state.format);
+  $('librarySelection').textContent = selected ? selected.name : 'No library logo selected';
 
-  const none = document.createElement('div');
-  none.className = 'logo none' + (state.logoKey === null ? ' on' : '') + (dark ? ' dark' : '');
-  none.textContent = 'No logo';
-  none.onclick = () => { state.logoKey = null; renderLogos(); render(); };
-  box.appendChild(none);
+  if (!state.logosReady) {
+    const loading = document.createElement('div');
+    loading.className = 'empty';
+    loading.textContent = 'Loading logos…';
+    box.appendChild(loading);
+    return;
+  }
 
-  const list = state.logos.filter((l) => !l.variantOf && (!q || l.name.toLowerCase().includes(q)));
-  for (const l of list) {
-    const d = document.createElement('div');
-    d.className = 'logo' + (l.key === state.logoKey ? ' on' : '') + (dark || l.dark ? ' dark' : '');
-    const hasTwin = !!darkTwin(l);
-    if (l.dark || hasTwin) { const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = hasTwin ? 'LM/DM' : 'DM'; d.appendChild(tag); }
-    d.title = l.name + (hasTwin ? ' (separate light & dark versions, picked automatically)' : l.dark ? ' (for dark mode cards)' : '');
-    const img = document.createElement('img');
-    img.src = l.url; img.alt = l.name;
-    d.appendChild(img);
-    d.onclick = () => { state.logoKey = l.key; applyLogoLabel(l); renderLogos(); render(); };
+  const available = availableLogos();
+  const list = available.filter((l) => !l.variantOf && (!q || l.name.toLowerCase().includes(q)));
+  for (const l of [null, ...list]) {
+    const key = l?.key ?? null;
+    const name = l?.name ?? 'No logo';
+    const d = document.createElement('button');
+    d.type = 'button';
+    const active = key === (selected?.key ?? state.logoKey);
+    d.className = 'logo' + (active ? ' on' : '') + (l?.dark ? ' dark' : '') + (!l ? ' none' : '');
+    d.setAttribute('aria-pressed', String(active));
+    const hasTwin = l && darkTwin(l);
+    d.title = name + (hasTwin ? ' · Light and dark variants' : l?.dark ? ' · Dark variant' : '');
+    d.setAttribute('aria-label', d.title);
+    const art = document.createElement('span');
+    art.className = 'logo-art';
+    if (l) {
+      const img = document.createElement('img');
+      img.src = l.url;
+      img.alt = '';
+      art.appendChild(img);
+    } else {
+      const icon = $('miniLogo').querySelector('svg').cloneNode(true);
+      icon.removeAttribute('hidden');
+      art.appendChild(icon);
+    }
+    const label = document.createElement('span');
+    label.className = 'logo-label';
+    const text = document.createElement('span');
+    text.className = 'logo-name';
+    text.textContent = name;
+    label.appendChild(text);
+    if (l?.dark || hasTwin) {
+      const tag = document.createElement('span');
+      tag.className = 'tag';
+      tag.textContent = hasTwin ? 'LM/DM' : 'DM';
+      label.appendChild(tag);
+    }
+    d.append(art, label);
+    d.onclick = () => {
+      if (state.logoAction) return;
+      closeDelete();
+      state.logoKey = key;
+      applyLogoLabel(l);
+      renderLogos();
+      render();
+      box.querySelector('.on')?.focus({ preventScroll: true });
+    };
     box.appendChild(d);
   }
-  if (!state.logos.length) {
+  if (!available.length) {
     const e = document.createElement('div');
     e.className = 'empty';
-    e.textContent = 'No logos found in this file.';
+    e.textContent = state.format === 'crystal'
+      ? 'No Crystal logos available. Upload a cropped logo to use it here.'
+      : 'No logos in the picker. Upload PNG, JPG or SVG files to add logos.';
     box.appendChild(e);
   } else if (!list.length) {
     const e = document.createElement('div');
-    e.className = 'empty'; e.textContent = 'No match';
+    e.className = 'empty'; e.textContent = 'No matching logos.';
     box.appendChild(e);
   }
+  box.scrollTop = scrollTop;
 }
+
+function closeDelete() {
+  $('deleteConfirm').hidden = true;
+}
+
+function startLogoAction() {
+  closeDelete();
+  state.logoAction = true;
+  renderLogos();
+}
+
+$('openLibrary').onclick = () => {
+  $('library').showModal();
+  $('logos').querySelector('.on')?.scrollIntoView({ block: 'nearest' });
+  if (state.sharedConnected && !state.logoAction) post({ type: 'refresh-shared-library' });
+};
+$('doneLibrary').onclick = () => $('library').close();
+$('library').addEventListener('close', () => {
+  closeDelete();
+  $('teamConnect').hidden = true;
+  $('teamKey').value = '';
+});
+$('library').addEventListener('cancel', (event) => {
+  if ($('deleteConfirm').hidden) return;
+  event.preventDefault();
+  closeDelete();
+  $('deleteLogo').focus();
+});
+
+$('teamLibrary').onclick = () => {
+  if (state.sharedConnected) {
+    startLogoAction();
+    post({ type: 'disconnect-shared-library' });
+    return;
+  }
+  $('teamConnect').hidden = !$('teamConnect').hidden;
+  if (!$('teamConnect').hidden) $('teamKey').focus();
+};
+$('teamConnect').onsubmit = (event) => {
+  event.preventDefault();
+  const accessKey = $('teamKey').value.trim();
+  if (!accessKey || state.logoAction) return;
+  startLogoAction();
+  $('teamKey').value = '';
+  post({ type: 'connect-shared-library', accessKey });
+};
+setInterval(() => {
+  if ($('library').open && state.sharedConnected && !state.logoAction) post({ type: 'refresh-shared-library' });
+}, 30000);
+
+$('uploadLogos').onclick = () => $('logoFiles').click();
+$('logoFiles').onchange = async (event) => {
+  const input = event.currentTarget;
+  const selected = Array.from(input.files);
+  input.value = '';
+  if (!selected.length) return;
+  startLogoAction();
+  setStatus('Uploading logos…');
+  const files = [];
+  const unreadable = [];
+  for (const file of selected) {
+    try {
+      if (/\.svg$/i.test(file.name)) files.push({ name: file.name, svg: await file.text() });
+      else if (/\.(png|jpe?g)$/i.test(file.name)) files.push({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
+      else unreadable.push(file.name);
+    } catch (_error) {
+      unreadable.push(file.name);
+    }
+  }
+  if (files.length) {
+    post({ type: 'upload-logos', files, unreadable });
+  } else {
+    state.logoAction = false;
+    renderLogos();
+    setStatus('Could not read the selected files. Choose PNG, JPG or SVG.', true);
+  }
+};
+
+$('deleteLogo').onclick = () => {
+  const logo = currentLogo();
+  if (!logo) return;
+  $('deletePrompt').textContent = logo.shared
+    ? `Delete “${logo.name}” from the team library for everyone?`
+    : darkTwin(logo)
+    ? `Delete the light and dark versions of “${logo.name}” from the picker?`
+    : `Delete “${logo.name}” from the picker?`;
+  $('deleteConfirm').hidden = false;
+  $('confirmDelete').focus();
+};
+$('cancelDelete').onclick = () => { closeDelete(); $('deleteLogo').focus(); };
+$('confirmDelete').onclick = () => {
+  const logo = currentLogo();
+  if (!logo || state.logoAction) return;
+  startLogoAction();
+  post({ type: 'delete-logo', key: logo.key });
+};
 
 // picking a bank fills in the label that bank's cards use on the rail (still editable)
 function applyLogoLabel(l) {
@@ -293,102 +637,210 @@ function data() {
   };
 }
 
-function cardEl(theme, d) {
+function cardEl(spec, d) {
+  const { theme, brand, width, height, palette } = spec;
+  const crystal = state.format === 'crystal';
   const c = document.createElement('div');
-  c.className = 'card ' + theme;
-  const lbl = document.createElement('div');
-  lbl.className = 'lbl' + (d.uppercase ? ' up' : '');
-  lbl.textContent = d.label;
-  c.appendChild(lbl);
+  c.className = `card ${state.format} ${brand} ${theme}`;
+  c.style.width = width + 'px';
+  c.style.height = height + 'px';
+  for (const field of ['bg', 'label', 'headline', 'sub']) c.style.setProperty('--card-' + field, palette[field]);
+  const alpha = Math.round((palette.strokeOpacity ?? 1) * 255).toString(16).padStart(2, '0');
+  c.style.setProperty('--card-stroke', palette.stroke ? palette.stroke + alpha : 'transparent');
+  c.style.setProperty('--card-bottom-shadow', palette.bottomShadow || 'transparent');
+  if (!crystal) {
+    const lbl = document.createElement('div');
+    lbl.className = 'lbl' + (d.uppercase ? ' up' : '');
+    lbl.textContent = d.label || '\u00a0';
+    c.appendChild(lbl);
+  }
   const logo = logoForTheme(d.logoKey, theme);
   if (logo) {
     const lg = document.createElement('div'); lg.className = 'lg';
     const img = document.createElement('img');
-    let h = d.logoHeight, w = h * logo.aspect;
-    if (w > 96) { w = 96; h = w / logo.aspect; }
+    const box = crystal && logo.crystalBox;
+    const h = box ? box.height : Math.min(crystal ? spec.logoHeight : d.logoHeight, spec.logoWidth / logo.aspect);
+    const w = box ? box.width : h * logo.aspect;
+    if (box) {
+      lg.style.inset = 'auto';
+      lg.style.left = box.x + 'px';
+      lg.style.top = box.y + 'px';
+      lg.style.width = w + 'px';
+    }
     img.style.width = w + 'px'; img.style.height = h + 'px';
     img.src = logo.url;
+    img.alt = '';
     lg.appendChild(img); c.appendChild(lg);
   }
   const off = document.createElement('div');
+  off.className = 'offer';
   const hd = document.createElement('div'); hd.className = 'hd'; hd.textContent = d.headline;
   off.appendChild(hd);
-  if (d.subline) { const sb = document.createElement('div'); sb.className = 'sb'; sb.textContent = d.subline; off.appendChild(sb); }
+  if (d.subline) {
+    const sb = document.createElement('div');
+    sb.className = 'sb';
+    sb.textContent = d.subline;
+    off.appendChild(sb);
+  } else if (crystal) {
+    c.classList.add('headline-only');
+  }
   c.appendChild(off);
-  return c;
+  const sample = document.createElement('figure');
+  sample.className = 'preview-sample';
+  const caption = document.createElement('figcaption');
+  caption.textContent = theme === 'light' ? 'Light' : 'Dark';
+  sample.append(c, caption);
+  return sample;
 }
 
 function render() {
   syncPresets();
   const d = data();
   const p = $('preview');
-  p.innerHTML = '';
-  if (state.theme !== 'dark') p.appendChild(cardEl('light', d));
-  if (state.theme !== 'light') p.appendChild(cardEl('dark', d));
+  p.replaceChildren();
+  p.dataset.format = state.format;
+  const cards = state.formats.get(state.format);
+  if (cards) {
+    for (const brand of ['district', 'zomato']) {
+      const variants = cards.filter((spec) => spec.brand === brand);
+      const group = document.createElement('div');
+      group.className = 'preview-group';
+      const title = document.createElement('h3');
+      title.textContent = variants[0].name;
+      const samples = document.createElement('div');
+      samples.className = 'preview-variants';
+      samples.append(...variants.map((spec) => cardEl(spec, d)));
+      group.append(title, samples);
+      p.appendChild(group);
+    }
+  } else {
+    const loading = document.createElement('p');
+    loading.className = 'preview-loading';
+    loading.textContent = 'Loading previews…';
+    p.appendChild(loading);
+  }
   // same exception as the plugin: if the label runs past 2 lines, use 8px right padding
-  p.querySelectorAll('.card').forEach((c) => {
-    const lbl = c.querySelector('.lbl');
-    if (lbl && lbl.offsetHeight > 32) c.style.paddingRight = '8px';
+  p.querySelectorAll('.card.rail.district').forEach((c) => {
+    if (c.querySelector('.lbl').offsetHeight > 32) c.style.paddingRight = '8px';
   });
-  $('create').textContent = state.theme === 'both' ? 'Create light + dark' : 'Create ' + state.theme + ' card';
+  p.querySelectorAll('.card.crystal').forEach((c) => {
+    if (c.querySelector('.sb')?.offsetHeight > 16) c.classList.add('long-subline');
+  });
+  const picked = currentLogo();
+  const artwork = picked || (state.logoKey ? logoForTheme(state.logoKey, 'light') : null);
+  const img = $('miniLogoImg');
+  img.hidden = !artwork;
+  if (artwork) img.src = artwork.url;
+  else img.removeAttribute('src');
+  $('miniLogo').querySelector('svg').toggleAttribute('hidden', Boolean(artwork));
+  $('miniLogo').classList.toggle('has-logo', Boolean(artwork));
+  $('miniLogo').classList.toggle('dark', Boolean(picked?.dark || (!picked && artwork === state.editingArtwork.dark)));
+  $('logoSummary').textContent = picked?.name || (state.logoKey ? 'Current card logo' : state.logosReady ? 'Choose a logo' : 'Loading library…');
+  $('create').disabled = state.logoAction || !cards;
 }
 
 function setStatus(text, err) {
-  const s = $('status');
-  s.textContent = text || '';
-  s.className = err ? 'err' : '';
+  const outputs = [$('status'), $('libraryStatus')];
+  for (const output of outputs) {
+    output.textContent = text || '';
+    output.classList.toggle('err', Boolean(err));
+  }
   clearTimeout(setStatus.t);
-  if (text) setStatus.t = setTimeout(() => { s.textContent = ''; }, 4000);
+  if (text) setStatus.t = setTimeout(() => {
+    for (const output of outputs) output.textContent = '';
+  }, 4000);
 }
 
 ['label', 'headline', 'subline'].forEach((id) => $(id).addEventListener('input', render));
-$('search').addEventListener('input', renderLogos);
-$('theme').addEventListener('click', (e) => {
-  const v = e.target.dataset && e.target.dataset.v;
-  if (!v) return;
-  state.theme = v;
-  [...$('theme').children].forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+$('search').addEventListener('input', () => {
+  closeDelete();
+  $('logos').scrollTop = 0;
+  renderLogos();
+});
+$('format').addEventListener('click', (e) => {
+  const button = e.target.closest('button[data-v]');
+  if (!button || button.dataset.v === state.format) return;
+  const key = state.logoKey;
+  setFormat(button.dataset.v);
+  state.logoKey = logoForFormat(key)?.key ?? null;
+  $('search').value = '';
+  $('logos').scrollTop = 0;
+  buildLabelSelect();
+  renderLogos();
   render();
 });
 
 $('create').onclick = () => {
   const d = data();
   if (!d.headline) { setStatus('Add a headline', true); return; }
-  post({ type: 'create', data: d, theme: state.theme });
+  post({ type: 'create', data: d, format: state.format });
 };
 $('update').onclick = () => post({ type: 'update', data: data() });
 
 // Cmd/Ctrl+Enter = create
 document.addEventListener('keydown', (e) => {
-  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') $('create').click();
+  if (!$('library').open && (e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+    e.preventDefault();
+    $('create').click();
+  }
 });
 
 // ---------- messages from plugin ----------
+const logoUrl = (thumb) => URL.createObjectURL(new Blob([thumb], { type: 'image/png' }));
+function clearEditingArtwork() {
+  Object.values(state.editingArtwork).forEach((art) => URL.revokeObjectURL(art.url));
+  state.editingArtwork = {};
+}
+
 window.onmessage = (ev) => {
   const msg = ev.data.pluginMessage;
   if (!msg) return;
-  if (msg.type === 'logos-loading') {
+  if (msg.type === 'promo-previews') {
+    state.formats = new Map(msg.formats.map(({ format, cards }) => [format, cards]));
+    render();
   } else if (msg.type === 'logos') {
+    const firstLoad = !state.logosReady;
+    const previousEditingLogo = state.logos.find((l) => l.key === state.editingLogoKey);
+    state.logosReady = true;
+    closeDelete();
     state.logos.forEach((l) => URL.revokeObjectURL(l.url));
     state.logos = msg.logos.map((l) => ({
       key: l.key, name: l.name, aspect: l.aspect, dark: l.dark, labels: l.labels || [], variantOf: l.variantOf || null,
-      url: URL.createObjectURL(new Blob([l.thumb], { type: 'image/png' })),
+      format: l.format, alternateKey: l.alternateKey, crystalBox: l.crystalBox, shared: l.shared,
+      url: logoUrl(l.thumb),
     }));
-    if (state.logoKey && !state.logos.some((l) => l.key === state.logoKey)) state.logoKey = null;
-    if (state.logoKey === null && state.logos.length && !state.selCount) {
-      const def = state.logos.find((l) => l.name === 'HDFC Bank') || state.logos[0];
+    if (msg.selectKey && state.logos.some((l) => l.key === msg.selectKey)) {
+      $('search').value = '';
+      state.logoKey = msg.selectKey;
+    } else if (!currentLogo()) {
+      const editingKey = previousEditingLogo?.variantOf || state.editingLogoKey;
+      state.logoKey = state.logoKey === editingKey ? state.editingLogoKey : null;
+    }
+    const available = availableLogos();
+    if (firstLoad && state.logoKey === null && available.length && !state.selCount) {
+      const def = available.find((l) => l.name === 'HDFC Bank') || available[0];
       state.logoKey = def.key;
       applyLogoLabel(def);
     }
     buildLabelSelect(); renderLogos(); render();
+    if (msg.selectKey) $('logos').querySelector('.on')?.scrollIntoView({ block: 'nearest' });
   } else if (msg.type === 'selection') {
+    closeDelete();
+    clearEditingArtwork();
     state.selCount = msg.count;
+    state.editingLogoKey = msg.data?.logoKey ?? null;
     $('update').hidden = msg.count === 0;
+    $('update').classList.toggle('primary', msg.count > 0);
+    $('update').classList.toggle('secondary', !msg.count);
+    $('create').classList.toggle('secondary', msg.count > 0);
+    $('create').classList.toggle('primary', !msg.count);
     const b = $('selbadge');
+    b.hidden = !(msg.count && msg.data);
+    $('appDescription').hidden = !b.hidden;
     if (msg.count && msg.data) {
-      b.style.display = 'block';
       b.textContent = `Editing ${msg.count} selected card${msg.count > 1 ? 's' : ''}`;
       const d = msg.data;
+      setFormat(msg.format);
       $('label').value = d.label; $('headline').value = d.headline; $('subline').value = d.subline;
       state.logoHeight = d.logoHeight || 24;
       const picked = state.logos.find((l) => l.key === d.logoKey);
@@ -396,15 +848,38 @@ window.onmessage = (ev) => {
       buildLabelSelect();
       renderLogos(); render();
     } else {
-      b.style.display = 'none';
       state.logoHeight = 24;
+      if (!currentLogo()) state.logoKey = null;
+      buildLabelSelect(); renderLogos(); render();
     }
+  } else if (msg.type === 'selection-artwork' && msg.key === state.editingLogoKey) {
+    clearEditingArtwork();
+    for (const [theme, art] of Object.entries(msg.previews)) {
+      state.editingArtwork[theme] = { aspect: art.aspect, crystalBox: art.crystalBox, url: logoUrl(art.thumb) };
+    }
+    render();
+  } else if (msg.type === 'shared-library') {
+    state.sharedConfigured = msg.configured;
+    state.sharedConnected = msg.connected;
+    $('teamLibrary').hidden = !msg.configured;
+    $('teamLibrary').textContent = msg.connected ? 'Disconnect' : 'Connect';
+    if (msg.connected) $('teamConnect').hidden = true;
+    $('libraryScope').textContent = !msg.configured ? 'Uploads are saved in this file.'
+      : msg.connected ? 'Uploads are shared across the team.' : 'Connect to upload logos for your team.';
+    renderLogos();
+  } else if (msg.type === 'logo-action-done') {
+    state.logoAction = false;
+    renderLogos();
   } else if (msg.type === 'status') {
     setStatus(msg.text, msg.error);
   }
 };
 
+setFormat(state.format);
 buildLabelSelect();
 render();
 post({ type: 'init' });
 </script>
+
+</body>
+</html>

@@ -1,0 +1,1 @@
+const SHARED_LIBRARY_ORIGIN = "";

@@ -1,9 +1,14 @@
-// Dining Promo — generates District "bank rail" promo cards (120×136) in light / dark mode,
-// using logo images that already live in the file (the "Normal Logo" section by default).
+// Dining Promo — creates Bank Rail and Crystal cards for District and Zomato.
 
 // ---------- Design tokens (read from the reference cards in the Promo page) ----------
 type RGB3 = { r: number; g: number; b: number };
 type Theme = 'light' | 'dark';
+type Brand = 'district' | 'zomato';
+type CardFormat = 'rail' | 'crystal';
+const BRANDS = ['district', 'zomato'] as const;
+const THEMES = ['light', 'dark'] as const;
+const BRAND_NAMES: Record<Brand, string> = { district: 'District', zomato: 'Zomato' };
+const FORMAT_NAMES: Record<CardFormat, string> = { rail: 'Bank Rail', crystal: 'Crystal' };
 
 const CARD_W = 120;
 const CARD_H = 136; // fixed card height
@@ -13,31 +18,91 @@ const INNER_W = CARD_W - PAD * 2; // 96
 const RADIUS = 16;
 const TIGHT_PAD_RIGHT = 8; // used when the label would otherwise wrap past 2 lines
 const LABEL_MAX_H = 32; // 2 lines × 16px
-const PAIR_GAP = 40; // gap between light & dark cards when generating both
+const COLUMN_GAP = 40;
+const ROW_GAP = 24;
+const CRYSTAL_W = 280;
+const CRYSTAL_H = 70;
+const CRYSTAL_LOGO_W = 48;
+const CRYSTAL_LOGO_H = 32;
+const CRYSTAL_COPY_X = 60;
 
-const LABEL_GREY: RGB3 = { r: 0.4651, g: 0.4651, b: 0.4949 };
+interface Palette {
+  bg: string;
+  stroke?: string;
+  strokeOpacity?: number;
+  bottomShadow?: string;
+  label: string;
+  headline: string;
+  sub: string;
+}
 
-const THEMES: Record<Theme, { bg: RGB3; stroke: RGB3; strokeOpacity: number; headline: RGB3; sub: RGB3 }> = {
-  light: {
-    bg: { r: 1, g: 1, b: 1 },
-    stroke: { r: 0, g: 0, b: 0 },
-    strokeOpacity: 0.24,
-    headline: { r: 0.0745, g: 0.0745, b: 0.0863 },
-    sub: { r: 0.3295, g: 0.3295, b: 0.3505 },
+// Zomato Bank Rail refs 4081:7057 / 4081:7075, Crystal refs 4081:8040 / 4081:8330.
+const RAIL_PALETTES: Record<Brand, Record<Theme, Palette>> = {
+  district: {
+    light: { bg: '#ffffff', stroke: '#000000', strokeOpacity: .24, label: '#77777e', headline: '#131316', sub: '#545459' },
+    dark: { bg: '#131316', stroke: '#ffffff', strokeOpacity: .08, label: '#77777e', headline: '#f7f7f7', sub: '#a5a5ac' },
   },
-  dark: {
-    bg: { r: 0.0745, g: 0.0745, b: 0.0863 },
-    stroke: { r: 1, g: 1, b: 1 },
-    strokeOpacity: 0.08,
-    headline: { r: 0.9686, g: 0.9686, b: 0.9686 },
-    sub: { r: 0.6464, g: 0.6464, b: 0.6736 },
+  zomato: {
+    light: { bg: '#ffffff', stroke: '#f2f4f7', bottomShadow: '#f2f4f7', label: '#9197a6', headline: '#293142', sub: '#596378' },
+    dark: { bg: '#2f2f37', stroke: '#202027', label: '#62626a', headline: '#f4f4f5', sub: '#cacace' },
   },
 };
+
+function cardSpec(format: CardFormat, brand: Brand, theme: Theme) {
+  const palette = RAIL_PALETTES[brand][theme];
+  if (format === 'crystal') {
+    return {
+      width: CRYSTAL_W, height: CRYSTAL_H, logoWidth: CRYSTAL_LOGO_W, logoHeight: CRYSTAL_LOGO_H,
+      palette: {
+        bg: brand === 'zomato' && theme === 'dark' ? '#202027' : palette.bg,
+        label: palette.label, headline: palette.headline, sub: brand === 'zomato' ? '#a5a5ac' : palette.sub,
+      } satisfies Palette,
+    };
+  }
+  return {
+    width: CARD_W, height: brand === 'zomato' ? 134 : CARD_H, logoWidth: INNER_W, logoHeight: 24,
+    palette,
+  };
+}
+
+function promoPreviews() {
+  return (['rail', 'crystal'] as const).map((format) => ({
+    format,
+    cards: BRANDS.flatMap((brand) => THEMES.map((theme) => ({
+      brand, theme, name: BRAND_NAMES[brand], ...cardSpec(format, brand, theme),
+    }))),
+  }));
+}
 
 // Reference logo section in the "1-Nidhi-Workspace" file. Other files fall back to name search.
 // Logos are collected from both the "Normal Logo" section and the existing "District - Bank Rail" cards.
 const DEFAULT_LOGO_SOURCE_IDS = ['4081:7013', '4081:5955'];
 const LOGO_SECTION_NAME_HINT = /logo|bank rail/i;
+// Use the actual artwork layers from the Crystal cards. A layer's filename or the
+// adjacent offer copy can describe a different logo, so use the verified node IDs.
+const CRYSTAL_LOGOS: readonly (readonly [name: string, light: string, dark?: string])[] = [
+  ['American Express', '4081:8072', '4081:8362'],
+  ['AU Small Finance Bank', '4081:8086', '4081:8377'],
+  ['CRED', '4081:8096', '4081:8386'],
+  ['DBS Bank', '4081:8101', '4081:8392'],
+  ['Google Pay', '4081:8041', '4081:8331'],
+  ['HDFC Bank', '4081:8212', '4081:8503'],
+  ['HSBC', '4081:8049', '4081:8341'],
+  ['IDBI Bank', '4081:8106', '4081:8397'],
+  ['IDFC FIRST Bank', '4081:8110', '4081:8401'],
+  ['IndusInd Bank', '4081:8227', '4081:8519'],
+  ['Kotak 811', '4081:8235', '4081:8529'],
+  ['Kotak Mahindra Bank', '4081:8132', '4081:8424'],
+  ['Kotak Private', '4081:8243', '4081:8517'],
+  ['Kotak Solitaire', '4081:8130', '4081:8420'],
+  ['MobiKwik', '4081:8154', '4081:8445'],
+  ['PNB', '4081:8175', '4081:8467'],
+  ['RBL Bank', '4081:8157', '4081:8448'],
+  ['RuPay', '4081:8310', '4081:8588'],
+  ['Salary SE', '4081:8286', '4081:8568'],
+  ['Tide', '4081:8193', '4081:8485'],
+  ['Visa Infinite Privilege', '4081:8302', '4081:8580'],
+];
 
 // Friendly names for the logo images in the file, keyed by image hash.
 // `dark: true` = white/light artwork meant for dark-mode cards.
@@ -84,6 +149,9 @@ const KNOWN_LOGOS: Record<string, { name: string; dark?: boolean }> = {
 };
 const PD_KEY = 'diningPromo';
 const ROOT_SOURCE_KEY = 'diningPromoLogoSource';
+const ROOT_UPLOADS_KEY = 'diningPromoUploads';
+const ROOT_REMOVED_LOGOS_KEY = 'diningPromoRemovedLogos';
+const UPLOADED_ARTWORK_KEY = 'diningPromoUploadedArtwork';
 
 // ---------- Types shared with the UI ----------
 interface CardData {
@@ -94,13 +162,19 @@ interface CardData {
   logoHeight: number;
   uppercase: boolean;
 }
-interface CreateMsg { type: 'create'; data: CardData; theme: Theme | 'both' }
+interface CreateMsg { type: 'create'; data: CardData; format: CardFormat }
 interface UpdateMsg { type: 'update'; data: CardData }
+type LogoUpload = { name: string } & ({ svg: string } | { bytes: Uint8Array });
 type UIMsg =
   | { type: 'init' }
   | { type: 'refresh-logos' }
   | { type: 'use-selection-as-library' }
   | { type: 'reset-library' }
+  | { type: 'upload-logos'; files: LogoUpload[]; unreadable: string[] }
+  | { type: 'delete-logo'; key: string }
+  | { type: 'connect-shared-library'; accessKey: string }
+  | { type: 'disconnect-shared-library' }
+  | { type: 'refresh-shared-library' }
   | CreateMsg
   | UpdateMsg;
 
@@ -112,13 +186,42 @@ interface LogoEntry {
   labels: string[];
   thumb: Uint8Array;
   variantOf: string | null; // set on a dark artwork that is the twin of another (light) logo
+  format?: CardFormat; // uploads are available in both layouts
+  alternateKey?: string;
+  crystalBox?: CrystalBox;
+  shared?: boolean;
 }
+
+type CrystalBox = { x: number; y: number; width: number; height: number };
+type LogoAsset = { width: number; height: number; png: string };
+type SharedLogo = LogoAsset & { id: string; name: string };
 
 // ---------- Fonts ----------
 let FONT_MEDIUM: FontName = { family: 'Be Vietnam Pro', style: 'Medium' };
 let FONT_SEMIBOLD: FontName = { family: 'Be Vietnam Pro', style: 'SemiBold' };
 let fontsReady = false;
 let fontFallback = false;
+
+let zomatoFamily: string | undefined;
+async function ensureZomatoFonts() {
+  if (zomatoFamily) return;
+  for (const family of ['Our Lexend', 'Lexend', 'Inter']) {
+    try {
+      await Promise.all(['Light', 'Regular', 'Medium', 'SemiBold'].map((style) =>
+        figma.loadFontAsync({ family, style: family === 'Inter' && style === 'SemiBold' ? 'Semi Bold' : style }),
+      ));
+      zomatoFamily = family;
+      return;
+    } catch (_e) {
+      if (family === 'Inter') throw _e;
+    }
+  }
+}
+
+function zomatoFont(style: string): FontName {
+  const family = zomatoFamily || 'Inter';
+  return { family, style: family === 'Inter' && style === 'SemiBold' ? 'Semi Bold' : style };
+}
 
 async function ensureFonts() {
   if (fontsReady) return;
@@ -135,6 +238,90 @@ async function ensureFonts() {
 
 // ---------- Logo library ----------
 const logoNodes = new Map<string, SceneNode>(); // key -> source node (an image layer or a group of logo parts)
+const discoveredSignatures = new Map<string, string>();
+const logoEntries = new Map<string, LogoEntry>();
+const packagedArtwork = new Map<string, LogoAsset>();
+const SHARED_KEY_STORAGE = 'diningPromoSharedLibraryAccess';
+let sharedKey = '';
+let sharedLogos: SharedLogo[] = [];
+
+function sendSharedStatus() {
+  figma.ui.postMessage({
+    type: 'shared-library', configured: Boolean(SHARED_LIBRARY_ORIGIN), connected: Boolean(sharedKey),
+  });
+}
+
+async function sharedRequest(path: string, options: FetchOptions = {}, accessKey = sharedKey) {
+  if (!SHARED_LIBRARY_ORIGIN || !accessKey) throw new Error('Connect to the team logo library first.');
+  const url = SHARED_LIBRARY_ORIGIN + '/logos' + path;
+  const response = await fetch(url, {
+    ...options, redirect: 'error',
+    headers: { ...options.headers, Authorization: 'Bearer ' + accessKey },
+  });
+  if (response.status === 401) throw new Error('The team library access key was rejected.');
+  if (!response.ok) throw new Error('The team logo library returned an error. Try again.');
+  return response.json();
+}
+
+async function readSharedLogos(accessKey = sharedKey): Promise<SharedLogo[]> {
+  const result = await sharedRequest('', {}, accessKey) as { logos: SharedLogo[] };
+  return result.logos;
+}
+
+async function refreshSharedLogos() {
+  if (!sharedKey) return;
+  const logos = await readSharedLogos();
+  if (logos.length === sharedLogos.length && logos.every((logo, i) => logo.id === sharedLogos[i].id)) return;
+  sharedLogos = logos;
+  await sendLogos();
+}
+
+async function connectSharedLibrary(accessKey: string) {
+  const logos = await readSharedLogos(accessKey);
+  await figma.clientStorage.setAsync(SHARED_KEY_STORAGE + SHARED_LIBRARY_ORIGIN, accessKey);
+  sharedKey = accessKey;
+  sharedLogos = logos;
+  sendSharedStatus();
+  await sendLogos();
+  logoActionStatus('Connected to the team logo library');
+}
+
+async function disconnectSharedLibrary() {
+  await figma.clientStorage.deleteAsync(SHARED_KEY_STORAGE + SHARED_LIBRARY_ORIGIN);
+  sharedKey = '';
+  sharedLogos = [];
+  sendSharedStatus();
+  await sendLogos();
+}
+
+async function findUploads(): Promise<FrameNode | null> {
+  const id = figma.root.getPluginData(ROOT_UPLOADS_KEY);
+  const node = id ? await figma.getNodeByIdAsync(id) : null;
+  if (!node || node.type !== 'FRAME') return null;
+  await pageOf(node);
+  return node;
+}
+
+function createUploads(): FrameNode {
+  const right = figma.currentPage.children.reduce((edge, node) => {
+    const bounds = node.absoluteBoundingBox;
+    return bounds ? Math.max(edge, bounds.x + bounds.width) : edge;
+  }, figma.viewport.center.x);
+  const frame = autoLayout();
+  frame.name = 'Dining Promo Uploads';
+  frame.fills = [];
+  frame.itemSpacing = 16;
+  frame.paddingTop = frame.paddingBottom = frame.paddingLeft = frame.paddingRight = 16;
+  frame.x = right + 80;
+  frame.y = figma.viewport.center.y;
+  figma.root.setPluginData(ROOT_UPLOADS_KEY, frame.id);
+  return frame;
+}
+
+function removedSignatures(): Set<string> {
+  const saved = figma.root.getPluginData(ROOT_REMOVED_LOGOS_KEY);
+  return new Set<string>(saved ? JSON.parse(saved) : []);
+}
 
 function cleanName(raw: string): string {
   let n = raw
@@ -166,7 +353,7 @@ async function pageOf(node: BaseNode): Promise<PageNode | null> {
   return null;
 }
 
-async function findLibraryContainers(): Promise<BaseNode[]> {
+async function findLibraryContainers(uploads: FrameNode | null): Promise<BaseNode[]> {
   const saved = figma.root.getPluginData(ROOT_SOURCE_KEY);
   if (saved) {
     const n = await figma.getNodeByIdAsync(saved);
@@ -180,7 +367,8 @@ async function findLibraryContainers(): Promise<BaseNode[]> {
   if (out.length) return out;
   // other files: look for a "...logo..." section/frame on the current page
   const onPage = figma.currentPage.findOne(
-    (n) => (n.type === 'SECTION' || n.type === 'FRAME') && /logo/i.test(n.name),
+    (n) => (n.type === 'SECTION' || n.type === 'FRAME') && /logo/i.test(n.name) &&
+      !isUploadedArtwork(n, uploads),
   );
   return onPage ? [onPage] : [];
 }
@@ -282,10 +470,64 @@ const baseName = (n: string) => n.replace(/\s*\(.*\)\s*$/, '').toLowerCase();
 // light/dark versions of the same logo: key -> { light, dark }
 const logoVariants = new Map<string, { light: string; dark: string }>();
 
+function applyLogoVariants(light: string, dark: string) {
+  const variant = { light, dark };
+  if (!logoVariants.has(light)) logoVariants.set(light, variant);
+  if (!logoVariants.has(dark)) logoVariants.set(dark, variant);
+}
+
+function fitCrystalLogo(width: number, height: number): CrystalBox {
+  const scale = Math.min(CRYSTAL_LOGO_W / width, CRYSTAL_LOGO_H / height);
+  width *= scale;
+  height *= scale;
+  return { width, height, x: (CRYSTAL_COPY_X - width) / 2, y: (CRYSTAL_H - height) / 2 };
+}
+
+function loadCrystalLogos(removed: Set<string>): LogoEntry[] {
+  return CRYSTAL_LOGOS.flatMap(([name, lightId, darkId]) => {
+    const entries = [lightId, darkId].map((id, i): LogoEntry | null => {
+      if (!id) return null;
+      const asset = CRYSTAL_ASSETS[id];
+      const signature = 'crystal:' + id;
+      if (!asset || removed.has(signature)) return null;
+      packagedArtwork.set(id, asset);
+      discoveredSignatures.set(id, signature);
+      return {
+        key: id, name, aspect: asset.width / asset.height, dark: i === 1, labels: [],
+        thumb: figma.base64Decode(asset.png), variantOf: null, format: 'crystal',
+        crystalBox: fitCrystalLogo(asset.width, asset.height),
+      };
+    });
+    const [light, dark] = entries;
+    if (light && dark) {
+      applyLogoVariants(light.key, dark.key);
+      dark.variantOf = light.key;
+    }
+    return entries.filter((entry): entry is LogoEntry => entry !== null);
+  });
+}
+
+function logoThumbnail(node: SceneNode): Promise<Uint8Array> {
+  const constraint: ExportSettingsConstraints = { type: node.width > node.height ? 'WIDTH' : 'HEIGHT', value: 128 };
+  return node.exportAsync({ format: 'PNG', constraint });
+}
+
+function isUploadedArtwork(node: BaseNode, uploads: FrameNode | null): boolean {
+  for (let current: BaseNode | null = node; current && current.type !== 'PAGE'; current = current.parent) {
+    if (current.id === uploads?.id || current.getPluginData(UPLOADED_ARTWORK_KEY)) return true;
+  }
+  return false;
+}
+
 async function loadLogos(): Promise<{ logos: LogoEntry[]; source: string | null }> {
   logoNodes.clear();
   logoVariants.clear();
-  const containers = await findLibraryContainers();
+  discoveredSignatures.clear();
+  logoEntries.clear();
+  packagedArtwork.clear();
+  const uploads = await findUploads();
+  const containers = await findLibraryContainers(uploads);
+  const removed = removedSignatures();
 
   type Found = { unit: SceneNode; hashes: string[] };
   const bySig = new Map<string, Found>();
@@ -296,9 +538,11 @@ async function loadLogos(): Promise<{ logos: LogoEntry[]; source: string | null 
   const usedOn = new Map<string, { lm: number; dm: number }>();
 
   for (const container of containers) {
-    if (!('findAll' in container)) continue;
+    if (!('findAll' in container) || container.id === uploads?.id) continue;
     await pageOf(container);
-    const imgs = (container as ChildrenMixin).findAll((n) => n.visible && imagePaintOf(n) !== null);
+    const imgs = (container as ChildrenMixin).findAll((n) =>
+      n.visible && imagePaintOf(n) !== null && !isUploadedArtwork(n, uploads),
+    );
     const units = new Set<SceneNode>();
     for (const n of imgs) units.add(logoUnit(n, container));
     for (const u of units) {
@@ -348,6 +592,7 @@ async function loadLogos(): Promise<{ logos: LogoEntry[]; source: string | null 
   const keyOf = new Map<string, string>(); // sig -> key
   const logos: LogoEntry[] = [];
   for (const [sig, { unit, hashes }] of bySig) {
+    if (removed.has(sig)) continue;
     let thumb: Uint8Array;
     try {
       thumb = await unit.exportAsync({ format: 'PNG', constraint: { type: 'HEIGHT', value: 64 } });
@@ -367,8 +612,9 @@ async function loadLogos(): Promise<{ logos: LogoEntry[]; source: string | null 
       : [];
 
     logoNodes.set(unit.id, unit);
+    discoveredSignatures.set(unit.id, sig);
     keyOf.set(sig, unit.id);
-    logos.push({ key: unit.id, name: unitName(unit, hashes), dark, labels, aspect: unit.width / unit.height, thumb, variantOf: null });
+    logos.push({ key: unit.id, name: unitName(unit, hashes), dark, labels, aspect: unit.width / unit.height, thumb, variantOf: null, format: 'rail' });
   }
 
   // variants learned from the rail
@@ -376,9 +622,7 @@ async function loadLogos(): Promise<{ logos: LogoEntry[]; source: string | null 
     const lk = keyOf.get(lSig);
     const dk = keyOf.get(dSig);
     if (!lk || !dk) continue;
-    const v = { light: lk, dark: dk };
-    if (!logoVariants.has(lk)) logoVariants.set(lk, v);
-    if (!logoVariants.has(dk)) logoVariants.set(dk, v);
+    applyLogoVariants(lk, dk);
   }
   // fallback: same bank name, one light artwork and one dark artwork
   const base = baseName;
@@ -386,9 +630,7 @@ async function loadLogos(): Promise<{ logos: LogoEntry[]; source: string | null 
     if (!d.dark || logoVariants.has(d.key)) continue;
     const l = logos.find((o) => !o.dark && base(o.name) === base(d.name) && !logoVariants.has(o.key));
     if (!l) continue;
-    const v = { light: l.key, dark: d.key };
-    logoVariants.set(l.key, v);
-    logoVariants.set(d.key, v);
+    applyLogoVariants(l.key, d.key);
   }
   for (const l of logos) {
     const v = logoVariants.get(l.key);
@@ -407,14 +649,134 @@ async function loadLogos(): Promise<{ logos: LogoEntry[]; source: string | null 
     const twin = logos.find((o) => o !== l && o.labels.length && base(o.name) === base(l.name));
     if (twin) l.labels = twin.labels.slice();
   }
+  logos.push(...loadCrystalLogos(removed));
+  for (const asset of sharedLogos) {
+    const key = 'shared:' + asset.id;
+    packagedArtwork.set(key, asset);
+    logos.push({
+      key, name: asset.name, dark: false, labels: [], aspect: asset.width / asset.height,
+      thumb: figma.base64Decode(asset.png), variantOf: null, shared: true,
+    });
+  }
+  for (const unit of uploads?.children ?? []) {
+    if (!unit.visible || unit.width <= 0 || unit.height <= 0) continue;
+    try {
+      const thumb = await logoThumbnail(unit);
+      logoNodes.set(unit.id, unit);
+      logos.push({ key: unit.id, name: unit.name, dark: false, labels: [], aspect: unit.width / unit.height, thumb, variantOf: null });
+    } catch (_e) {
+      // A damaged upload should not prevent the other logos from loading.
+    }
+  }
   logos.sort((a, b) => a.name.localeCompare(b.name) || Number(a.dark) - Number(b.dark));
+  for (const entry of logos) {
+    logoEntries.set(entry.key, entry);
+    if (!entry.format) continue;
+    const otherFormat = logos.filter((logo) => logo.format && logo.format !== entry.format && !logo.variantOf);
+    entry.alternateKey = (otherFormat.find((logo) => logo.name === entry.name)
+      ?? otherFormat.find((logo) => baseName(logo.name) === baseName(entry.name)))?.key;
+  }
   return { logos, source: containers.length ? containers.map((c) => c.name).join(' + ') : null };
 }
 
-async function sendLogos() {
-  figma.ui.postMessage({ type: 'logos-loading' });
+async function sendLogos(selectKey?: string) {
   const { logos, source } = await loadLogos();
-  figma.ui.postMessage({ type: 'logos', logos, source });
+  figma.ui.postMessage({ type: 'logos', logos, source, selectKey });
+  void sendSelectedArtwork();
+}
+
+async function logoFromUpload(file: LogoUpload): Promise<FrameNode | RectangleNode> {
+  if ('svg' in file) return figma.createNodeFromSvg(file.svg);
+  const image = figma.createImage(new Uint8Array(file.bytes));
+  const { width, height } = await image.getSizeAsync();
+  const node = figma.createRectangle();
+  node.resize(width, height);
+  node.fills = [{ type: 'IMAGE', imageHash: image.hash, scaleMode: 'FIT' }];
+  return node;
+}
+
+function logoActionStatus(text: string, error = false) {
+  figma.ui.postMessage({ type: 'status', text, error });
+}
+
+async function uploadLogos(files: LogoUpload[], unreadable: string[]) {
+  const teamUpload = Boolean(SHARED_LIBRARY_ORIGIN);
+  if (teamUpload && !sharedKey) throw new Error('Connect to the team logo library to upload logos.');
+  let uploads = teamUpload ? null : await findUploads();
+  let firstKey: string | undefined;
+  let count = 0;
+  const failed = [...unreadable];
+  let firstError: string | undefined;
+  for (const file of files) {
+    let node: FrameNode | RectangleNode | undefined;
+    try {
+      node = await logoFromUpload(file);
+      if (node.width <= 0 || node.height <= 0 || (node.type === 'FRAME' && !node.children.length)) {
+        throw new Error('Empty artwork');
+      }
+      node.name = file.name.replace(/\.(png|jpe?g|svg)$/i, '').trim() || 'Uploaded logo';
+      node.setPluginData(UPLOADED_ARTWORK_KEY, '1');
+      if (teamUpload) {
+        const png = await node.exportAsync({
+          format: 'PNG', constraint: { type: node.width > node.height ? 'WIDTH' : 'HEIGHT', value: 256 },
+        });
+        const result = await sharedRequest('', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: node.name, png: figma.base64Encode(png) }),
+        }) as { id: string };
+        firstKey ??= 'shared:' + result.id;
+        node.remove();
+      } else {
+        const scale = Math.min(1, 160 / Math.max(node.width, node.height));
+        if (scale < 1) node.rescale(scale);
+        await logoThumbnail(node);
+        uploads ??= createUploads();
+        uploads.appendChild(node);
+        firstKey ??= node.id;
+      }
+      count++;
+    } catch (error) {
+      if (node && !node.removed) node.remove();
+      if (error instanceof Error) firstError ??= error.message;
+      failed.push(file.name);
+    }
+  }
+  if (count) {
+    if (teamUpload) sharedLogos = await readSharedLogos();
+    await sendLogos(firstKey);
+  }
+  if (failed.length) {
+    const prefix = count ? `Uploaded ${count}. ` : '';
+    logoActionStatus(prefix + `Could not upload ${failed.length} file${failed.length === 1 ? '' : 's'}: ${failed[0]}` +
+      (failed.length > 1 ? ' and others.' : '.') + (firstError ? ' ' + firstError : ' Use a valid PNG, JPG or SVG.'), true);
+  } else {
+    logoActionStatus(`Uploaded ${count} logo${count === 1 ? '' : 's'}` + (teamUpload ? ' to the team library' : ' to this file'));
+  }
+}
+
+async function deleteLogo(key: string) {
+  const entry = logoEntries.get(key);
+  if (!entry) throw new Error('This logo is no longer available.');
+  if (entry.shared) {
+    const id = key.slice('shared:'.length);
+    await sharedRequest('/' + encodeURIComponent(id), { method: 'DELETE' });
+    sharedLogos = sharedLogos.filter((logo) => logo.id !== id);
+  } else if (discoveredSignatures.has(key)) {
+    const removed = removedSignatures();
+    const variant = logoVariants.get(key);
+    for (const k of variant ? [variant.light, variant.dark] : [key]) {
+      const signature = discoveredSignatures.get(k);
+      if (signature) removed.add(signature);
+    }
+    figma.root.setPluginData(ROOT_REMOVED_LOGOS_KEY, JSON.stringify([...removed]));
+  } else {
+    const node = logoNodes.get(key);
+    const uploads = await findUploads();
+    if (!node || node.removed || !uploads || node.parent?.id !== uploads.id) throw new Error('This logo is no longer in the upload library.');
+    node.remove();
+  }
+  await sendLogos();
+  logoActionStatus(entry.shared ? 'Deleted logo from the team library' : 'Deleted logo from the picker');
 }
 
 // ---------- Card building ----------
@@ -422,41 +784,60 @@ function solid(c: RGB3, opacity = 1): SolidPaint {
   return { type: 'SOLID', color: c, opacity };
 }
 
-function makeText(chars: string, font: FontName, size: number, lh: number, color: RGB3, name: string): TextNode {
+function rgb(hex: string): RGB3 {
+  const value = parseInt(hex.slice(1), 16);
+  return { r: (value >> 16) / 255, g: ((value >> 8) & 255) / 255, b: (value & 255) / 255 };
+}
+
+function makeText(chars: string, font: FontName, size: number, lh: number, color: string, name: string): TextNode {
   const t = figma.createText();
   t.fontName = font;
   t.fontSize = size;
   t.lineHeight = { unit: 'PIXELS', value: lh };
   t.characters = chars;
-  t.fills = [solid(color)];
+  t.fills = [solid(rgb(color))];
   t.name = name;
   return t;
 }
 
 // light cards get the light artwork and dark cards the dark artwork, when the file has both
+function logoForFormat(key: string | null, format: CardFormat): LogoEntry | undefined {
+  const entry = logoEntries.get(key ?? '');
+  if (!entry?.format || entry.format === format) return entry;
+  return entry.alternateKey ? logoEntries.get(entry.alternateKey) : undefined;
+}
+
 function logoKeyFor(key: string, theme: Theme): string {
   const v = logoVariants.get(key);
   return v ? v[theme] : key;
 }
 
-async function buildLogo(data: CardData, theme: Theme): Promise<SceneNode | null> {
-  if (!data.logoKey) return null;
-  const key = logoKeyFor(data.logoKey, theme);
-  let src: BaseNode | null | undefined = logoNodes.get(key);
-  if (!src) src = await figma.getNodeByIdAsync(key);
-  if (!src || src.type === 'DOCUMENT' || src.type === 'PAGE') return null;
-  const node = src as SceneNode;
-
+function copyLogo(node: SceneNode, height: number, maxWidth: number): SceneNode {
   // copy the logo exactly as it is (keeps image crops and multi-part groups), then scale it to fit
-  const aspect = node.width / node.height;
-  let h = data.logoHeight;
-  if (h * aspect > INNER_W) h = INNER_W / aspect;
+  const isUpload = node.getPluginData(UPLOADED_ARTWORK_KEY) || node.parent?.id === figma.root.getPluginData(ROOT_UPLOADS_KEY);
+  const picked = logoEntries.get(node.id);
+  const name = node.name.startsWith('Logo · ')
+    ? node.name
+    : 'Logo · ' + (picked?.name || (isUpload ? node.name : unitName(node, unitHashes(node))));
   const copy = node.clone();
-  if ('rescale' in copy) copy.rescale(h / node.height);
-  copy.name = 'Logo · ' + unitName(node, unitHashes(node));
+  const scale = Math.min(height / node.height, maxWidth / node.width);
+  if ('rescale' in copy && scale !== 1) copy.rescale(scale);
+  copy.name = name;
+  if (node.getPluginData(UPLOADED_ARTWORK_KEY)) copy.setPluginData(UPLOADED_ARTWORK_KEY, '1');
   if ('locked' in copy) copy.locked = false;
   copy.visible = true;
   return copy;
+}
+
+function makePackagedLogo(asset: LogoAsset, name: string, height: number, maxWidth: number): RectangleNode {
+  const image = figma.createImage(figma.base64Decode(asset.png));
+  const scale = Math.min(height / asset.height, maxWidth / asset.width);
+  const logo = figma.createRectangle();
+  logo.resize(asset.width * scale, asset.height * scale);
+  logo.fills = [{ type: 'IMAGE', imageHash: image.hash, scaleMode: 'FIT' }];
+  logo.name = 'Logo · ' + name;
+  logo.setPluginData(UPLOADED_ARTWORK_KEY, '1');
+  return logo;
 }
 
 function autoLayout(): FrameNode {
@@ -467,18 +848,16 @@ function autoLayout(): FrameNode {
   return f;
 }
 
-async function fillCard(card: FrameNode, data: CardData, theme: Theme) {
-  const t = THEMES[theme];
-  card.fills = [solid(t.bg)];
-  card.strokes = [solid(t.stroke, t.strokeOpacity)];
-  card.strokeWeight = 1;
-  card.strokeAlign = 'INSIDE';
-  card.cornerRadius = RADIUS;
+function makeDistrictRail(card: FrameNode, data: CardData, t: Palette, logo: SceneNode | null) {
+  card.layoutMode = 'VERTICAL';
+  card.itemSpacing = GAP;
+  card.paddingTop = card.paddingBottom = card.paddingLeft = PAD;
+  card.primaryAxisAlignItems = 'MIN';
+  card.counterAxisAlignItems = 'MIN';
+  card.layoutSizingHorizontal = 'FIXED';
+  card.layoutSizingVertical = 'FIXED';
 
-  for (const c of [...card.children]) c.remove();
-
-  // 1) label
-  const label = makeText(data.label || ' ', FONT_MEDIUM, 12, 16, LABEL_GREY, 'Label');
+  const label = makeText(data.label || ' ', FONT_MEDIUM, 12, 16, t.label, 'Label');
   label.textCase = data.uppercase ? 'UPPER' : 'ORIGINAL';
   card.appendChild(label);
   label.textAutoResize = 'HEIGHT';
@@ -487,11 +866,8 @@ async function fillCard(card: FrameNode, data: CardData, theme: Theme) {
   card.paddingRight = PAD;
   if (label.height > LABEL_MAX_H) card.paddingRight = TIGHT_PAD_RIGHT;
 
-  // 2) logo
-  const logo = await buildLogo(data, theme);
   if (logo) card.appendChild(logo);
 
-  // 3) offer block
   const offer = autoLayout();
   offer.name = 'Offer';
   offer.itemSpacing = 0;
@@ -506,28 +882,96 @@ async function fillCard(card: FrameNode, data: CardData, theme: Theme) {
     tx.layoutSizingHorizontal = 'FILL';
   }
   if (!data.subline) sub.visible = false;
-
-  // cards are always exactly 120 x 136, like the rail
-  card.layoutSizingVertical = 'FIXED';
-  card.resize(CARD_W, CARD_H);
-
-  card.name = `Promo ${theme === 'light' ? 'LM' : 'DM'} · ${(data.label || 'Card').replace(/\s+/g, ' ').trim()}`;
-  card.setPluginData(PD_KEY, JSON.stringify({ data, theme }));
 }
 
-function newCardFrame(): FrameNode {
-  const card = autoLayout();
-  card.itemSpacing = GAP;
-  card.paddingTop = card.paddingRight = card.paddingBottom = card.paddingLeft = PAD;
-  card.primaryAxisAlignItems = 'MIN';
-  card.counterAxisAlignItems = 'MIN';
-  card.clipsContent = false;
-  card.layoutSizingHorizontal = 'FIXED';
-  card.resize(CARD_W, CARD_H);
-  return card;
+function positionText(card: FrameNode, node: TextNode, x: number, y: number, width: number, lines: number) {
+  card.appendChild(node);
+  node.resize(width, node.height);
+  node.textAutoResize = 'HEIGHT';
+  node.textTruncation = 'ENDING';
+  node.maxLines = lines;
+  node.x = x;
+  node.y = y;
 }
 
-function placementOrigin(totalW: number): { x: number; y: number; parent: BaseNode & ChildrenMixin } {
+function makeZomatoRail(card: FrameNode, data: CardData, t: Palette, theme: Theme, logo: SceneNode | null) {
+  const label = makeText(data.label || ' ', zomatoFont(theme === 'light' ? 'Medium' : 'SemiBold'), 12, 14, t.label, 'Label');
+  label.textCase = data.uppercase ? 'UPPER' : 'ORIGINAL';
+  positionText(card, label, 12, 12, 96, 2);
+  if (logo) {
+    card.appendChild(logo);
+    logo.x = 12;
+    logo.y = (theme === 'light' ? 55 : 51) + (24 - logo.height) / 2;
+  }
+  const offerY = theme === 'light' ? 92 : 88;
+  positionText(card, makeText(data.headline, zomatoFont('Regular'), 14, 20, t.headline, 'Headline'), 12, offerY, 96, 1);
+  if (data.subline) {
+    positionText(card, makeText(data.subline, zomatoFont('Light'), 11, 14, t.sub, 'Subline'), 12, offerY + 20, 96, 1);
+  }
+}
+
+function makeCrystal(card: FrameNode, data: CardData, t: Palette, brand: Brand, logo: SceneNode | null, crystalBox?: CrystalBox) {
+  if (logo) {
+    card.appendChild(logo);
+    logo.x = crystalBox?.x ?? (CRYSTAL_COPY_X - logo.width) / 2;
+    logo.y = crystalBox?.y ?? (CRYSTAL_H - logo.height) / 2;
+  }
+  const x = logo ? CRYSTAL_COPY_X : PAD;
+  const width = CRYSTAL_W - x - 15;
+  const isZomato = brand === 'zomato';
+  const headline = makeText(data.headline, isZomato ? zomatoFont('Regular') : FONT_SEMIBOLD, 14, 20, t.headline, 'Headline');
+  positionText(card, headline, x, 16, width, 1);
+  if (data.subline) {
+    const subline = makeText(data.subline, isZomato ? zomatoFont('Regular') : FONT_MEDIUM, 12, 16, t.sub, 'Subline');
+    positionText(card, subline, x, 40, width, 2);
+    if (subline.height > 16) {
+      headline.y -= 4;
+      subline.y -= 4;
+    }
+  } else {
+    headline.y = (CRYSTAL_H - headline.height) / 2;
+  }
+}
+
+function fillCard(card: FrameNode, data: CardData, theme: Theme, brand: Brand, format: CardFormat, artwork?: SceneNode) {
+  const { width, height, palette, logoWidth, logoHeight } = cardSpec(format, brand, theme);
+  const entry = logoForFormat(data.logoKey, format);
+  const key = entry && logoKeyFor(entry.key, theme);
+  const asset = key ? packagedArtwork.get(key) : undefined;
+  const crystalBox = key ? logoEntries.get(key)?.crystalBox
+    : format === 'crystal' && artwork ? fitCrystalLogo(artwork.width, artwork.height) : undefined;
+  const src = (key ? logoNodes.get(key) : undefined) ?? artwork;
+  card.layoutMode = 'NONE';
+  card.resize(width, height);
+  card.fills = [solid(rgb(palette.bg))];
+  card.strokes = palette.stroke ? [solid(rgb(palette.stroke), palette.strokeOpacity)] : [];
+  card.strokeWeight = 1;
+  card.strokeAlign = 'INSIDE';
+  card.cornerRadius = RADIUS;
+  card.clipsContent = format === 'crystal' || brand === 'zomato';
+  card.effects = palette.bottomShadow ? [{
+    type: 'DROP_SHADOW', color: { ...rgb(palette.bottomShadow), a: 1 },
+    offset: { x: 0, y: 3 }, radius: 0, spread: 0, visible: true, blendMode: 'NORMAL',
+  }] : [];
+  const oldChildren = [...card.children];
+  const targetHeight = crystalBox?.height ?? (format === 'crystal' ? logoHeight : data.logoHeight);
+  const targetWidth = crystalBox?.width ?? logoWidth;
+  const logo = asset && entry ? makePackagedLogo(asset, entry.name, targetHeight, targetWidth)
+    : src && src.width > 0 && src.height > 0 ? copyLogo(src, targetHeight, targetWidth) : null;
+  if (logo) card.appendChild(logo);
+  for (const child of oldChildren) child.remove();
+
+  if (format === 'crystal') makeCrystal(card, data, palette, brand, logo, crystalBox);
+  else if (brand === 'zomato') makeZomatoRail(card, data, palette, theme, logo);
+  else makeDistrictRail(card, data, palette, logo);
+
+  card.resize(width, height);
+  const name = (format === 'crystal' ? data.headline : data.label || data.headline).replace(/\s+/g, ' ').trim();
+  card.name = `${BRAND_NAMES[brand]} · ${FORMAT_NAMES[format]} · ${theme === 'light' ? 'LM' : 'DM'} · ${name || 'Promo'}`;
+  card.setPluginData(PD_KEY, JSON.stringify({ data: { ...data, logoKey: entry?.key ?? (artwork ? data.logoKey : null) }, theme, brand, format }));
+}
+
+function placementOrigin(totalW: number, totalH: number): { x: number; y: number; parent: BaseNode & ChildrenMixin } {
   const sel = figma.currentPage.selection;
   if (sel.length) {
     // Drop the new cards just below the selection. If everything selected sits directly in the
@@ -548,18 +992,26 @@ function placementOrigin(totalW: number): { x: number; y: number; parent: BaseNo
     return { x: minX, y: maxY + 24, parent };
   }
   const c = figma.viewport.center;
-  return { x: Math.round(c.x - totalW / 2), y: Math.round(c.y - CARD_H / 2), parent: figma.currentPage };
+  return { x: Math.round(c.x - totalW / 2), y: Math.round(c.y - totalH / 2), parent: figma.currentPage };
 }
 
-function readCard(node: SceneNode): { card: FrameNode; data: CardData; theme: Theme } | null {
+interface SavedCard {
+  card: FrameNode;
+  data: CardData;
+  theme: Theme;
+  brand: Brand;
+  format: CardFormat;
+}
+
+function readCard(node: SceneNode): SavedCard | null {
   let n: BaseNode | null = node;
   while (n && n.type !== 'PAGE') {
     if (n.type === 'FRAME') {
       const raw = n.getPluginData(PD_KEY);
       if (raw) {
         try {
-          const parsed = JSON.parse(raw) as { data: CardData; theme: Theme };
-          return { card: n, data: parsed.data, theme: parsed.theme };
+          const { data, theme, brand = 'district', format = 'rail' } = JSON.parse(raw) as Omit<SavedCard, 'card'>;
+          return { card: n, data, theme, brand, format };
         } catch (_e) {
           return null;
         }
@@ -571,7 +1023,7 @@ function readCard(node: SceneNode): { card: FrameNode; data: CardData; theme: Th
 }
 
 function selectedCards() {
-  const out: { card: FrameNode; data: CardData; theme: Theme }[] = [];
+  const out: SavedCard[] = [];
   const ids = new Set<string>();
   for (const s of figma.currentPage.selection) {
     const r = readCard(s);
@@ -583,37 +1035,86 @@ function selectedCards() {
   return out;
 }
 
+function cardArtwork(card: FrameNode): SceneNode | undefined {
+  return card.children.find((node) => node.name.startsWith('Logo · '));
+}
+
+let artworkRequest = 0;
+async function sendSelectedArtwork() {
+  const request = ++artworkRequest;
+  const cards = selectedCards();
+  const key = cards[0]?.data.logoKey;
+  const format = cards[0]?.format;
+  if (!key || !format || logoForFormat(key, format)) return;
+  const previews: Partial<Record<Theme, { aspect: number; thumb: Uint8Array; crystalBox?: CrystalBox }>> = {};
+  for (const theme of THEMES) {
+    const match = cards.find((c) => c.theme === theme && c.format === format && c.data.logoKey === key);
+    const node = match && cardArtwork(match.card);
+    if (!node) continue;
+    try {
+      previews[theme] = {
+        aspect: node.width / node.height, thumb: await logoThumbnail(node),
+        crystalBox: format === 'crystal' ? fitCrystalLogo(node.width, node.height) : undefined,
+      };
+    } catch (_e) {
+      // The card can still be edited when its preview is unavailable.
+    }
+  }
+  if (request === artworkRequest) figma.ui.postMessage({ type: 'selection-artwork', key, previews });
+}
+
 function sendSelection() {
   const cards = selectedCards();
   figma.ui.postMessage({
     type: 'selection',
     count: cards.length,
     data: cards.length ? cards[0].data : null,
-    themes: cards.map((c) => c.theme),
+    format: cards[0]?.format,
   });
+  void sendSelectedArtwork();
 }
 
 // ---------- Actions ----------
 async function createCards(msg: CreateMsg) {
-  await ensureFonts();
-  const themes: Theme[] = msg.theme === 'both' ? ['light', 'dark'] : [msg.theme];
-  const totalW = themes.length * CARD_W + (themes.length - 1) * PAIR_GAP;
-  const { x, y, parent } = placementOrigin(totalW);
+  const format = msg.format === 'crystal' ? 'crystal' : 'rail';
+  await Promise.all([ensureFonts(), ensureZomatoFonts()]);
+  const page = figma.currentPage;
+  const district = cardSpec(format, 'district', 'light');
+  const zomato = cardSpec(format, 'zomato', 'light');
+  const { x, y, parent } = placementOrigin(district.width * 2 + COLUMN_GAP, district.height + zomato.height + ROW_GAP);
+  const existing = msg.data.logoKey && !logoForFormat(msg.data.logoKey, format)
+    ? selectedCards().filter((c) => c.data.logoKey === msg.data.logoKey && c.format === format)
+    : [];
 
   const created: FrameNode[] = [];
-  for (let i = 0; i < themes.length; i++) {
-    const card = newCardFrame();
-    parent.appendChild(card);
-    card.x = x + i * (CARD_W + PAIR_GAP);
-    card.y = y;
-    await fillCard(card, msg.data, themes[i]);
-    created.push(card);
+  try {
+    for (const brand of BRANDS) {
+      for (const theme of THEMES) {
+        const card = figma.createFrame();
+        created.push(card);
+        parent.appendChild(card);
+        const match = existing.find((c) => c.theme === theme && c.brand === brand)
+          ?? existing.find((c) => c.theme === theme) ?? existing[0];
+        fillCard(card, msg.data, theme, brand, format, match && cardArtwork(match.card));
+        card.x = x + (theme === 'dark' ? district.width + COLUMN_GAP : 0);
+        card.y = y + (brand === 'zomato' ? district.height + ROW_GAP : 0);
+      }
+    }
+  } catch (error) {
+    for (const card of created) card.remove();
+    throw error;
   }
-  figma.currentPage.selection = created;
-  figma.viewport.scrollAndZoomIntoView(created);
+  if (figma.currentPage.id === page.id) {
+    page.selection = created;
+    figma.viewport.scrollAndZoomIntoView(created);
+  }
+  const fallback = [
+    fontFallback && 'Be Vietnam Pro → Inter',
+    zomatoFamily !== 'Our Lexend' && `Our Lexend → ${zomatoFamily}`,
+  ].filter(Boolean);
   figma.ui.postMessage({
     type: 'status',
-    text: `Created ${created.length} card${created.length > 1 ? 's' : ''}` + (fontFallback ? ' (Be Vietnam Pro missing — used Inter)' : ''),
+    text: `Created 4 ${FORMAT_NAMES[format]} cards` + (fallback.length ? ` (${fallback.join(', ')})` : ''),
   });
 }
 
@@ -623,8 +1124,14 @@ async function updateCards(msg: UpdateMsg) {
     figma.ui.postMessage({ type: 'status', text: 'Select a generated promo card first', error: true });
     return;
   }
-  await ensureFonts();
-  for (const c of cards) await fillCard(c.card, msg.data, c.theme);
+  await Promise.all([ensureFonts(), cards.some((c) => c.brand === 'zomato') && ensureZomatoFonts()]);
+  for (const c of cards) {
+    const entry = logoForFormat(msg.data.logoKey, c.format);
+    const keep = msg.data.logoKey && !entry &&
+      (msg.data.logoKey === c.data.logoKey || logoEntries.has(msg.data.logoKey));
+    const data = keep ? { ...msg.data, logoKey: c.data.logoKey } : msg.data;
+    fillCard(c.card, data, c.theme, c.brand, c.format, keep ? cardArtwork(c.card) : undefined);
+  }
   figma.ui.postMessage({ type: 'status', text: `Updated ${cards.length} card${cards.length > 1 ? 's' : ''}` });
 }
 
@@ -641,14 +1148,20 @@ async function useSelectionAsLibrary() {
 }
 
 // ---------- Boot ----------
-figma.showUI(__html__, { width: 360, height: 680, themeColors: true, title: 'Dining Promo' });
+figma.showUI(__html__, { width: 640, height: 784, title: 'Dining Promo' });
 
-figma.ui.onmessage = async (msg: UIMsg) => {
+async function handleMessage(msg: UIMsg) {
   try {
     switch (msg.type) {
       case 'init':
+        figma.ui.postMessage({ type: 'promo-previews', formats: promoPreviews() });
+        if (SHARED_LIBRARY_ORIGIN) {
+          sharedKey = (await figma.clientStorage.getAsync(SHARED_KEY_STORAGE + SHARED_LIBRARY_ORIGIN)) || '';
+        }
+        sendSharedStatus();
         await sendLogos();
         sendSelection();
+        await refreshSharedLogos();
         break;
       case 'refresh-logos':
         await sendLogos();
@@ -660,6 +1173,21 @@ figma.ui.onmessage = async (msg: UIMsg) => {
         figma.root.setPluginData(ROOT_SOURCE_KEY, '');
         await sendLogos();
         break;
+      case 'upload-logos':
+        await uploadLogos(msg.files, msg.unreadable);
+        break;
+      case 'delete-logo':
+        await deleteLogo(msg.key);
+        break;
+      case 'connect-shared-library':
+        await connectSharedLibrary(msg.accessKey);
+        break;
+      case 'disconnect-shared-library':
+        await disconnectSharedLibrary();
+        break;
+      case 'refresh-shared-library':
+        await refreshSharedLogos();
+        break;
       case 'create':
         await createCards(msg);
         break;
@@ -669,7 +1197,17 @@ figma.ui.onmessage = async (msg: UIMsg) => {
     }
   } catch (e) {
     figma.ui.postMessage({ type: 'status', text: 'Error: ' + (e instanceof Error ? e.message : String(e)), error: true });
+  } finally {
+    if (msg.type === 'upload-logos' || msg.type === 'delete-logo' ||
+      msg.type === 'connect-shared-library' || msg.type === 'disconnect-shared-library') {
+      figma.ui.postMessage({ type: 'logo-action-done' });
+    }
   }
+}
+
+let pendingMessage = Promise.resolve();
+figma.ui.onmessage = (msg: UIMsg) => {
+  pendingMessage = pendingMessage.then(() => handleMessage(msg));
 };
 
 figma.on('selectionchange', sendSelection);

@@ -10,6 +10,10 @@ module.exports = tseslint.config(
   // tseslint.configs.recommended instead.
   tseslint.configs.recommended,
   {
+    files: ['code.ts'],
+    languageOptions: {
+      parserOptions: { project: './tsconfig.json' },
+    },
     plugins: {
       '@figma/figma-plugins': figmaPlugin,
     },
@@ -27,6 +31,6 @@ module.exports = tseslint.config(
     },
   },
   {
-    ignores: ['code.js', 'dist', 'eslint.config.js'],
+    ignores: ['code.js', 'crystal-assets.ts', 'shared-config.ts', 'dist', 'eslint.config.js'],
   },
 )
